@@ -19,7 +19,10 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'nom',
+        'prenoms',
         'email',
+        'telephone',
         'password',
     ];
 
@@ -44,5 +47,29 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Relation avec les réservations
+     */
+    public function reservations()
+    {
+        return $this->hasMany(Reservation::class);
+    }
+
+    /**
+     * Relation avec les litiges créés par l'utilisateur
+     */
+    public function litiges()
+    {
+        return $this->hasMany(Litige::class);
+    }
+
+    /**
+     * Relation avec les avis
+     */
+    public function avis()
+    {
+        return $this->hasMany(Avis::class);
     }
 }
