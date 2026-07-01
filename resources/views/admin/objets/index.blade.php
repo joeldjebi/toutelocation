@@ -35,13 +35,22 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="h3 mb-0 text-gray-800">Catalogue d'objets</h1>
     <a href="{{ route('admin.objets.create') }}" class="btn btn-primary">
-        <i class="fas fa-plus"></i> Ajouter un objet
+        <i class="fas fa-plus"></i> Ajouter un objet ou un service
     </a>
 </div>
 
 @if(session('success'))
     <div class="alert alert-success alert-dismissible fade show" role="alert">
         {{ session('success') }}
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+        </button>
+    </div>
+@endif
+
+@if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ session('error') }}
         <button type="button" class="close" data-dismiss="alert" aria-label="Close">
             <span aria-hidden="true">&times;</span>
         </button>
@@ -60,10 +69,10 @@
                 <div class="col-md-3">
                     <div class="form-group">
                         <label for="search">Rechercher par nom</label>
-                        <input type="text" 
-                               name="search" 
-                               id="search" 
-                               class="form-control" 
+                        <input type="text"
+                               name="search"
+                               id="search"
+                               class="form-control"
                                placeholder="Nom de l'objet..."
                                value="{{ request('search') }}">
                     </div>
@@ -142,8 +151,8 @@
                         <tr>
                             <td>
                                 @if($objet->image)
-                                    <img src="{{ asset('storage/' . $objet->image) }}" 
-                                         alt="{{ $objet->nom }}" 
+                                    <img src="/{{ $objet->image }}"
+                                         alt="{{ $objet->nom }}"
                                          style="width: 60px; height: 60px; object-fit: cover; border-radius: 4px;">
                                 @else
                                     <span class="text-muted">Aucune image</span>
@@ -200,19 +209,23 @@
                                 <a href="{{ route('admin.objets.show', $objet) }}" class="btn btn-sm btn-info" title="Voir">
                                     <i class="fas fa-eye"></i>
                                 </a>
-                                <a href="{{ route('admin.objets.edit', $objet) }}" class="btn btn-sm btn-warning" title="Modifier">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                                <form action="{{ route('admin.objets.destroy', $objet) }}" 
-                                      method="POST" 
-                                      class="d-inline"
-                                      onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet objet ?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-danger" title="Supprimer">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </form>
+                                @if(!($objetIdsAvecDemandeActive ?? collect())->contains($objet->id))
+                                    <a href="{{ route('admin.objets.edit', $objet) }}" class="btn btn-sm btn-warning" title="Modifier">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <form action="{{ route('admin.objets.destroy', $objet) }}"
+                                          method="POST"
+                                          class="d-inline"
+                                          onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet objet ?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-danger" title="Supprimer">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="badge badge-secondary" title="Demande en attente ou en cours">Modif. indisponible</span>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -231,7 +244,7 @@
                     <div class="d-flex align-items-center">
                         <span class="text-muted mr-3">
                             <i class="fas fa-info-circle"></i>
-                            Affichage de <strong>{{ $objets->firstItem() ?? 0 }}</strong> à <strong>{{ $objets->lastItem() ?? 0 }}</strong> 
+                            Affichage de <strong>{{ $objets->firstItem() ?? 0 }}</strong> à <strong>{{ $objets->lastItem() ?? 0 }}</strong>
                             sur <strong>{{ $objets->total() }}</strong> objet(s)
                         </span>
                         @if($objets->total() > 0)

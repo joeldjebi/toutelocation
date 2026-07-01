@@ -12,6 +12,7 @@ class Categorie extends Model
     protected $fillable = [
         'nom',
         'description',
+        'image',
     ];
 
     /**
@@ -20,5 +21,13 @@ class Categorie extends Model
     public function objets()
     {
         return $this->hasMany(Objet::class);
+    }
+
+    /**
+     * Relation avec les sous-catégories
+     */
+    public function sousCategories()
+    {
+        return $this->hasMany(SousCategorie::class);
     }
 }

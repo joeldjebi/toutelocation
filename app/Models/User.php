@@ -23,7 +23,10 @@ class User extends Authenticatable
         'prenoms',
         'email',
         'telephone',
+        'ville_id',
+        'commune_id',
         'password',
+        'actif',
     ];
 
     /**
@@ -46,7 +49,16 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'actif' => 'boolean',
         ];
+    }
+
+    /**
+     * Compte propriétaire (loueur) lié à cet utilisateur, s'il a basculé en "propriétaire"
+     */
+    public function admin()
+    {
+        return $this->hasOne(Admin::class);
     }
 
     /**
@@ -71,5 +83,21 @@ class User extends Authenticatable
     public function avis()
     {
         return $this->hasMany(Avis::class);
+    }
+
+    /**
+     * Ville de l'utilisateur
+     */
+    public function ville()
+    {
+        return $this->belongsTo(Ville::class);
+    }
+
+    /**
+     * Commune de l'utilisateur
+     */
+    public function commune()
+    {
+        return $this->belongsTo(Commune::class);
     }
 }

@@ -93,6 +93,9 @@
                                 {{ $facture->reservation->nom }} {{ $facture->reservation->prenoms }}
                             @endif
                         </p>
+                        @if($facture->reservation->admin)
+                            <p style="margin: 0.25rem 0; font-size: 0.875rem;"><span class="badge badge-secondary">Loueur (client)</span></p>
+                        @endif
                         <p style="margin: 0.5rem 0;"><strong>Email :</strong><br>{{ $facture->reservation->email }}</p>
                         <p style="margin: 0.5rem 0;"><strong>Téléphone :</strong><br>{{ $facture->reservation->telephone }}</p>
                     </div>
@@ -220,6 +223,10 @@
                     <h6 class="m-0 font-weight-bold text-primary">Actions</h6>
                 </div>
                 <div class="card-body">
+                    <a href="{{ route('admin.factures.download', $facture) }}" target="_blank" class="btn btn-primary" style="width: 100%; margin-bottom: 0.5rem;">
+                        <i class="fas fa-download"></i> Télécharger la facture
+                    </a>
+                    <p class="small text-muted mb-2">Ouvre la facture avec le logo. Utilisez « Imprimer » puis « Enregistrer au format PDF » dans votre navigateur pour obtenir un PDF.</p>
                     <a href="{{ route('admin.reservations.index', ['reservation_id' => $facture->reservation_id]) }}" class="btn btn-info" style="width: 100%; margin-bottom: 0.5rem;">
                         <i class="fas fa-calendar"></i> Voir la réservation
                     </a>

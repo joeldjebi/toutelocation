@@ -111,6 +111,9 @@
                             @if($reservation->user)
                                 {{ $reservation->user->nom }} {{ $reservation->user->prenoms }}
                                 <span class="badge badge-info ml-2"><i class="fas fa-user-check"></i> Compte créé</span>
+                            @elseif($reservation->admin)
+                                {{ $reservation->nom }} {{ $reservation->prenoms }}
+                                <span class="badge badge-secondary ml-2"><i class="fas fa-store"></i> Loueur (client)</span>
                             @else
                                 {{ $reservation->nom }} {{ $reservation->prenoms }}
                             @endif
@@ -178,13 +181,54 @@
                     </div>
                 </div>
                 @endif
+
+                @if($reservation->photo_reception || $reservation->photo_fin || $reservation->avis)
+                <div class="info-section">
+                    <h5><i class="fas fa-camera"></i> Retour client (réception et fin de location)</h5>
+                    @if($reservation->photo_reception)
+                    <div class="mb-3">
+                        <strong class="d-block mb-1 text-muted small">Photo à la réception</strong>
+                        <a href="{{ asset($reservation->photo_reception) }}" target="_blank" rel="noopener">
+                            <img src="{{ asset($reservation->photo_reception) }}" alt="Réception" class="img-fluid rounded border" style="max-height: 200px; object-fit: cover;">
+                        </a>
+                        @if($reservation->commentaire_reception)
+                            <p class="mt-2 mb-0 small text-muted">{{ $reservation->commentaire_reception }}</p>
+                        @endif
+                    </div>
+                    @endif
+                    @if($reservation->photo_fin || $reservation->avis)
+                    <div class="mb-3">
+                        <strong class="d-block mb-1 text-muted small">Fin de location</strong>
+                        @if($reservation->photo_fin)
+                            <a href="{{ asset($reservation->photo_fin) }}" target="_blank" rel="noopener">
+                                <img src="{{ asset($reservation->photo_fin) }}" alt="Fin de location" class="img-fluid rounded border" style="max-height: 200px; object-fit: cover;">
+                            </a>
+                        @endif
+                        @if($reservation->avis)
+                            <p class="mt-2 mb-1">
+                                <strong>Note :</strong>
+                                @for($i = 1; $i <= 5; $i++)
+                                    <i class="fas fa-star {{ $i <= $reservation->avis->note ? 'text-warning' : 'text-muted' }}"></i>
+                                @endfor
+                                {{ $reservation->avis->note }}/5
+                            </p>
+                            @if($reservation->avis->commentaire)
+                                <p class="mb-0 small text-muted">{{ $reservation->avis->commentaire }}</p>
+                            @endif
+                        @elseif($reservation->commentaire_fin)
+                            <p class="mb-0 small text-muted">{{ $reservation->commentaire_fin }}</p>
+                        @endif
+                    </div>
+                    @endif
+                </div>
+                @endif
             </div>
         </div>
 
         <div class="col-lg-4">
             <div class="reservation-detail-card">
                 <h5 style="color: #2d3748; margin-bottom: 1.5rem;"><i class="fas fa-calculator"></i> Récapitulatif</h5>
-                
+
                 @php
                     $jours = $reservation->date_debut->diffInDays($reservation->date_fin) + 1;
                     $montantLocation = $reservation->objet->prix_location * $jours;
@@ -210,7 +254,7 @@
 
             <div class="reservation-detail-card">
                 <h5 style="color: #2d3748; margin-bottom: 1.5rem;"><i class="fas fa-cog"></i> Actions</h5>
-                
+
                 @if($reservation->statut == 'en_attente')
                     <form action="{{ route('admin.reservations.updateStatut', $reservation) }}" method="POST" class="mb-2">
                         @csrf
@@ -231,18 +275,46 @@
                 @elseif($reservation->statut == 'confirmee')
                     @php
                         $factureExistant = \App\Models\Facture::where('reservation_id', $reservation->id)->exists();
+                        $dateFinPlus24h = $reservation->date_fin->copy()->addHours(24);
+                        $peutCloturer = !$reservation->cloturee_at && now()->gte($dateFinPlus24h);
                     @endphp
-                    @if(!$factureExistant)
-                        <a href="{{ route('admin.factures.create', ['reservation_id' => $reservation->id]) }}" class="btn btn-primary btn-block mb-2">
-                            <i class="fas fa-file-invoice"></i> Créer une facture
-                        </a>
+                    @if($reservation->objet->admin->modele_economique === 'paiement_client')
+                        @if(!$reservation->loueur_confirme_reception && ($reservation->cloturee_at || $reservation->photo_reception))
+                            <p class="small text-muted mb-2">Une fois le client a clôturé la location, confirmez ici que vous avez bien reçu l'objet loué intact. Cela permet de débloquer le reversement de la caution au client.</p>
+                            <form action="{{ route('admin.reservations.confirmerReception', $reservation) }}" method="POST" class="mb-2">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="btn btn-info btn-block">
+                                    <i class="fas fa-check-double"></i> J'ai reçu l'objet intact – Confirmer la réception
+                                </button>
+                            </form>
+                        @elseif($reservation->loueur_confirme_reception)
+                            <p class="text-success small mb-0"><i class="fas fa-check-circle"></i> Réception de l'objet confirmée par vos soins.</p>
+                        @elseif(!$reservation->cloturee_at)
+                            <p class="small text-muted mb-0">Le client n'a pas encore clôturé la location. Vous pourrez confirmer la réception une fois la location clôturée.</p>
+                        @endif
+                        @if($peutCloturer)
+                            <form action="{{ route('admin.reservations.cloturerParProprietaire', $reservation) }}" method="POST" class="mb-2" onsubmit="return confirm('Clôturer cette réservation (client n\'a pas clôturé) ?');">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="btn btn-warning btn-block">
+                                    <i class="fas fa-lock"></i> Clôturer (client absent)
+                                </button>
+                            </form>
+                        @endif
                     @else
-                        @php
-                            $facture = \App\Models\Facture::where('reservation_id', $reservation->id)->first();
-                        @endphp
-                        <a href="{{ route('admin.factures.show', $facture) }}" class="btn btn-success btn-block mb-2">
-                            <i class="fas fa-file-invoice-dollar"></i> Voir la facture
-                        </a>
+                        @if(!$factureExistant)
+                            <a href="{{ route('admin.factures.create', ['reservation_id' => $reservation->id]) }}" class="btn btn-primary btn-block mb-2">
+                                <i class="fas fa-file-invoice"></i> Créer une facture
+                            </a>
+                        @else
+                            @php
+                                $facture = \App\Models\Facture::where('reservation_id', $reservation->id)->first();
+                            @endphp
+                            <a href="{{ route('admin.factures.show', $facture) }}" class="btn btn-success btn-block mb-2">
+                                <i class="fas fa-file-invoice-dollar"></i> Voir la facture
+                            </a>
+                        @endif
                     @endif
                 @endif
 

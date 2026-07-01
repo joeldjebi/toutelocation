@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Litige;
 use App\Models\LitigeMessage;
+use App\Models\Reservation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -53,6 +54,109 @@ class LitigeController extends Controller
         ];
 
         return view('admin.litiges.index', compact('litiges', 'stats'));
+    }
+
+    /**
+     * Formulaire de création d'un litige (admin / propriétaire).
+     */
+    public function create(Request $request)
+    {
+        $adminId = auth('admin')->id();
+        $reservationId = $request->input('reservation_id');
+
+        if (!$reservationId) {
+            return redirect()->route('admin.reservations.index')
+                ->with('error', 'Veuillez sélectionner une réservation.');
+        }
+
+        $reservation = Reservation::with(['objet.admin', 'user'])
+            ->where('id', $reservationId)
+            ->whereHas('objet', function ($q) use ($adminId) {
+                $q->where('admin_id', $adminId);
+            })
+            ->firstOrFail();
+
+        if ($reservation->statut !== 'confirmee' || !$reservation->cloturee_at) {
+            return redirect()->route('admin.reservations.index')
+                ->with('error', 'Le litige ne peut être ouvert que si la location est clôturée par le client.');
+        }
+
+        if ($reservation->loueur_confirme_reception) {
+            return redirect()->route('admin.reservations.index')
+                ->with('info', 'La réception a déjà été confirmée. Aucun litige n\'est nécessaire.');
+        }
+
+        $litigeExistant = Litige::where('reservation_id', $reservation->id)
+            ->where('admin_id', $adminId)
+            ->whereIn('statut', ['ouvert', 'en_cours'])
+            ->exists();
+
+        if ($litigeExistant) {
+            return redirect()->route('admin.litiges.index')
+                ->with('info', 'Un litige est déjà ouvert pour cette réservation.');
+        }
+
+        return view('admin.litiges.create', compact('reservation'));
+    }
+
+    /**
+     * Crée un litige (admin / propriétaire).
+     */
+    public function store(Request $request)
+    {
+        $adminId = auth('admin')->id();
+
+        $validated = $request->validate([
+            'reservation_id' => 'required|exists:reservations,id',
+            'sujet' => 'required|string|max:255',
+            'description' => 'required|string|min:10',
+            'priorite' => 'required|in:basse,moyenne,haute,urgente',
+        ]);
+
+        $reservation = Reservation::with(['objet.admin', 'user'])
+            ->where('id', $validated['reservation_id'])
+            ->whereHas('objet', function ($q) use ($adminId) {
+                $q->where('admin_id', $adminId);
+            })
+            ->firstOrFail();
+
+        if ($reservation->statut !== 'confirmee' || !$reservation->cloturee_at || $reservation->loueur_confirme_reception) {
+            return redirect()->route('admin.reservations.index')
+                ->with('error', 'Conditions non remplies pour ouvrir un litige.');
+        }
+
+        $litigeExistant = Litige::where('reservation_id', $reservation->id)
+            ->where('admin_id', $adminId)
+            ->whereIn('statut', ['ouvert', 'en_cours'])
+            ->first();
+
+        if ($litigeExistant) {
+            return redirect()->route('admin.litiges.show', $litigeExistant)
+                ->with('info', 'Un litige est déjà ouvert pour cette réservation.');
+        }
+
+        $litige = Litige::create([
+            'reservation_id' => $reservation->id,
+            'user_id' => $reservation->user_id,
+            'admin_id' => $adminId,
+            'sujet' => $validated['sujet'],
+            'description' => $validated['description'],
+            'priorite' => $validated['priorite'],
+            'statut' => 'ouvert',
+            'date_ouverture' => now(),
+        ]);
+
+        // Message initial pour garder un historique de conversation
+        LitigeMessage::create([
+            'litige_id' => $litige->id,
+            'auteur_type' => 'admin',
+            'auteur_id' => $adminId,
+            'message' => $validated['description'],
+            'lu' => false,
+        ]);
+
+        return redirect()->route('admin.litiges.show', $litige)
+            ->with('success', 'Litige ouvert avec succès.');
     }
 
     /**

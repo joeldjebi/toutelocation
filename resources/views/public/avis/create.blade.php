@@ -74,7 +74,14 @@
             <i class="fas fa-arrow-left"></i> Retour
         </a>
 
-        <h1 style="color: #2d3748; margin-bottom: 2rem;"><i class="fas fa-star"></i> Donner votre avis</h1>
+        <h1 style="color: #2d3748; margin-bottom: 1rem;"><i class="fas fa-star"></i> Fin de location – Photo, commentaire et note</h1>
+        <p style="color: #718096; margin-bottom: 2rem;">
+            @if($photoFinRequired ?? true)
+                Pour un objet loué, la photo de fin de location est <strong>obligatoire</strong>.
+            @else
+                La photo de fin de location est <strong>optionnelle</strong> pour cette réservation (modèle économique prépayé).
+            @endif
+        </p>
 
         @if($errors->any())
             <div class="alert alert-danger">
@@ -89,10 +96,19 @@
         <div class="reservation-card">
             <h3 style="margin: 0 0 1rem 0; color: #2d3748;">Réservation concernée</h3>
             <div style="display: flex; gap: 1rem; align-items: center;">
+                <div style="width: 90px; height: 70px; border-radius: 10px; overflow: hidden; background: #edf2f7; border: 1px solid #e2e8f0; display:flex; align-items:center; justify-content:center; flex: 0 0 auto;">
+                    @if(!empty($reservation->objet->image))
+                        <img src="{{ asset($reservation->objet->image) }}"
+                             alt="{{ $reservation->objet->nom }}"
+                             style="width:100%; height:100%; object-fit:cover;">
+                    @else
+                        <i class="fas fa-image" style="color:#a0aec0; font-size: 1.5rem;"></i>
+                    @endif
+                </div>
                 <div style="flex: 1;">
                     <strong>{{ $reservation->objet->nom }}</strong>
                     <div style="color: #718096; font-size: 0.875rem; margin-top: 0.25rem;">
-                        Réservation #{{ $reservation->id }} • 
+                        Réservation #{{ $reservation->id }} •
                         {{ $reservation->date_debut->format('d/m/Y') }} - {{ $reservation->date_fin->format('d/m/Y') }}
                     </div>
                     @if($reservation->objet->categorie)
@@ -105,10 +121,24 @@
         </div>
 
         <div class="form-card">
-            <form action="{{ route('public.avis.store') }}" method="POST" id="avisForm">
+            <form action="{{ route('public.avis.store') }}" method="POST" id="avisForm" enctype="multipart/form-data">
                 @csrf
                 <input type="hidden" name="reservation_id" value="{{ $reservation->id }}">
                 <input type="hidden" name="note" id="noteInput" value="{{ old('note', 0) }}" required>
+
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label class="form-label">Photo de fin de location @if($photoFinRequired ?? true)*@endif</label>
+                    <input type="file"
+                           name="photo_fin"
+                           id="photo_fin"
+                           class="form-control @error('photo_fin') is-invalid @enderror"
+                           accept="image/jpeg,image/png,image/jpg,image/gif,image/webp"
+                           @if($photoFinRequired ?? true) required @endif>
+                    @error('photo_fin')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
+                    <small style="color: #718096;">Formats : JPEG, PNG, JPG, GIF, WebP. Max 5 Mo.@if(!($photoFinRequired ?? true)) Optionnel pour le modèle prépayé.@endif</small>
+                </div>
 
                 <div class="rating-container">
                     <div class="rating-label">Notez cet objet</div>
@@ -133,7 +163,7 @@
                 @enderror
 
                 <div class="form-group">
-                    <label class="form-label">Votre commentaire (optionnel)</label>
+                    <label class="form-label">Votre commentaire</label>
                     <textarea name="commentaire"
                               class="form-control @error('commentaire') is-invalid @enderror"
                               rows="6"
@@ -149,7 +179,7 @@
 
                 <div style="margin-top: 2rem;">
                     <button type="submit" class="btn btn-primary" style="width: 100%; padding: 1rem; font-size: 1.125rem;">
-                        <i class="fas fa-paper-plane"></i> Publier mon avis
+                        <i class="fas fa-check"></i> Clôturer la location et publier mon avis
                     </button>
                 </div>
             </form>
@@ -224,9 +254,15 @@
     // Validation avant soumission
     document.getElementById('avisForm').addEventListener('submit', function(e) {
         const note = parseInt(noteInput.value);
+        const photoInput = document.getElementById('photo_fin');
         if (note < 1 || note > 5) {
             e.preventDefault();
             alert('Veuillez sélectionner une note entre 1 et 5 étoiles.');
+            return false;
+        }
+        if (!photoInput.files || photoInput.files.length === 0) {
+            e.preventDefault();
+            alert('La photo de fin de location est obligatoire.');
             return false;
         }
     });

@@ -126,8 +126,9 @@ class LitigeController extends Controller
         // Uploader les photos
         $photosPaths = [];
         foreach ($request->file('photos') as $photo) {
-            $path = $photo->store('litiges', 'public');
-            $photosPaths[] = $path;
+            $imageName = time() . '_' . uniqid() . '.' . $photo->getClientOriginalExtension();
+            $photo->move(public_path('images/litiges'), $imageName);
+            $photosPaths[] = 'images/litiges/' . $imageName;
         }
 
         // Créer le litige

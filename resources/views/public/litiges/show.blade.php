@@ -236,8 +236,8 @@
                     <strong style="color: #2d3748; display: block; margin-bottom: 1rem;">Photos du litige :</strong>
                     <div class="photos-container">
                         @foreach($litige->photos as $index => $photo)
-                            <div class="photo-item" onclick="openPhotoModal('{{ asset('storage/' . $photo) }}')">
-                                <img src="{{ asset('storage/' . $photo) }}" alt="Photo {{ $index + 1 }}">
+                            <div class="photo-item" onclick="openPhotoModal('{{ asset($photo) }}')">
+                                <img src="{{ asset($photo) }}" alt="Photo {{ $index + 1 }}">
                             </div>
                         @endforeach
                     </div>

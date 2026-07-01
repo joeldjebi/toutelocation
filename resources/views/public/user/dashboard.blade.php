@@ -119,15 +119,43 @@
         gap: 1rem;
         margin-top: 2rem;
     }
+    .resa-row-single,
+    .resa-row-multi {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .resa-row-multi {
+        margin-top: 0.5rem;
+    }
+    .resa-actions {
+        display: flex;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+    }
+    .resa-actions .btn-sm { padding: 0.25rem 0.5rem; }
+    .resa-actions--block { gap: 0.5rem; margin-top: 0.75rem; }
+    .resa-price { color: #2d3748; font-weight: 600; margin: 0.5rem 0 0 0; }
+    .resa-price--lg { font-size: 1.125rem; }
     @media (max-width: 768px) {
         .dashboard-stats {
             grid-template-columns: 1fr;
         }
         .reservation-item {
             flex-direction: column;
-            align-items: start;
+            align-items: stretch;
             gap: 1rem;
         }
+        .reservation-item .reservation-info + div {
+            text-align: left;
+        }
+        .resa-row-single, .resa-row-multi {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        .resa-actions { justify-content: flex-start; }
     }
 </style>
 @endpush
@@ -143,6 +171,48 @@
         @if(session('success'))
             <div class="alert alert-success">
                 {{ session('success') }}
+            </div>
+        @endif
+        @if(session('info'))
+            <div class="alert alert-info">
+                {{ session('info') }}
+            </div>
+        @endif
+        @if(session('warning'))
+            <div class="alert alert-warning">
+                {{ session('warning') }}
+            </div>
+        @endif
+
+        @if($hasEspaceProprietaire)
+            <div class="reservations-card" style="margin-bottom: 2rem; border: 2px solid #48bb78;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <div>
+                        <h2 style="margin: 0 0 0.25rem 0; color: #2d3748;"><i class="fas fa-store" style="color: #48bb78;"></i> Vous êtes aussi propriétaire</h2>
+                        <p style="margin: 0; color: #718096;">Gérez vos objets en location et vos réservations reçues.</p>
+                    </div>
+                    <a href="{{ route('public.user.proprietaire.dashboard') }}" class="btn btn-success" style="white-space: nowrap;">
+                        <i class="fas fa-store"></i> Accéder à mon espace propriétaire
+                    </a>
+                </div>
+            </div>
+        @else
+            <div class="reservations-card" style="margin-bottom: 2rem; border: 2px solid #d71514;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <div>
+                        <h2 style="margin: 0 0 0.25rem 0; color: #2d3748;"><i class="fas fa-store" style="color: #d71514;"></i> Devenir propriétaire</h2>
+                        <p style="margin: 0; color: #718096;">Complétez votre profil puis basculez comme propriétaire pour mettre en location vos objets ou services.</p>
+                    </div>
+                    @if($profilComplet)
+                        <a href="{{ route('public.user.devenir-proprietaire') }}" class="btn btn-primary" style="white-space: nowrap;">
+                            <i class="fas fa-arrow-right"></i> Devenir propriétaire
+                        </a>
+                    @else
+                        <a href="{{ route('public.user.profile') }}" class="btn btn-primary" style="white-space: nowrap;">
+                            <i class="fas fa-user-edit"></i> Compléter mon profil
+                        </a>
+                    @endif
+                </div>
             </div>
         @endif
 
@@ -201,18 +271,33 @@
                                     {{ $firstReservation->created_at->format('d/m/Y à H:i') }}
                                 </p>
                                 @foreach($groupeReservations as $reservation)
-                                    <p style="margin-top: 0.5rem;">
-                                        <i class="fas fa-box"></i> {{ $reservation->objet->nom }}
-                                        <span class="badge-statut badge-{{ $reservation->statut }}" style="margin-left: 0.5rem; font-size: 0.75rem;">
-                                            @if($reservation->statut == 'en_attente')
-                                                En attente
-                                            @elseif($reservation->statut == 'confirmee')
-                                                Confirmée
-                                            @else
-                                                Annulée
+                                    @php
+                                        $hasLitige = $reservationIdsAvecLitige->contains($reservation->id);
+                                        $hasAvis = $reservationIdsAvecAvis->contains($reservation->id);
+                                    @endphp
+                                    <div class="resa-row-single resa-row-multi">
+                                        <p class="mb-0">
+                                            <i class="fas fa-box"></i> {{ $reservation->objet->nom }}
+                                            <span class="badge-statut badge-{{ $reservation->statut }}" style="margin-left: 0.5rem; font-size: 0.75rem;">
+                                                @if($reservation->statut == 'en_attente') En attente
+                                                @elseif($reservation->statut == 'confirmee') Confirmée
+                                                @else Annulée
+                                                @endif
+                                            </span>
+                                        </p>
+                                        <div class="resa-actions">
+                                            <a href="{{ route('public.objets.show', $reservation->objet) }}" class="btn btn-sm btn-primary" title="Voir l'objet"><i class="fas fa-eye"></i></a>
+                                            <a href="{{ route('public.user.reservations.show', $reservation) }}" class="btn btn-sm btn-secondary" title="Historique des versements"><i class="fas fa-history"></i></a>
+                                            @if($reservation->statut == 'confirmee' && !$reservation->photo_reception)
+                                                <a href="{{ route('public.user.reservations.reception', $reservation) }}" class="btn btn-sm btn-info" style="background: #0ea5e9; color: white; border: none;" title="Confirmer la réception"><i class="fas fa-box-open"></i></a>
+                                            @elseif($reservation->statut == 'confirmee' && $reservation->photo_reception && !$hasAvis)
+                                                <a href="{{ route('public.avis.create', ['reservation_id' => $reservation->id]) }}" class="btn btn-sm btn-success" style="background: #48bb78; color: white; border: none;" title="Clôturer et noter"><i class="fas fa-camera"></i></a>
                                             @endif
-                                        </span>
-                                    </p>
+                                            @if(!$hasLitige)
+                                                <a href="{{ route('public.litiges.create', ['reservation_id' => $reservation->id]) }}" class="btn btn-sm btn-warning" style="background: #f59e0b; color: white; border: none;" title="Créer un litige"><i class="fas fa-exclamation-triangle"></i></a>
+                                            @endif
+                                        </div>
+                                    </div>
                                 @endforeach
                             @else
                                 <h4>{{ $firstReservation->objet->nom }}</h4>
@@ -229,28 +314,33 @@
                         <div style="text-align: right;">
                             @if($isMultiple)
                                 @php
-                                    $totalGroupe = 0;
-                                    foreach ($groupeReservations as $res) {
-                                        $jours = $res->date_debut->diffInDays($res->date_fin) + 1;
-                                        $totalGroupe += $res->objet->prix_location * $jours;
-                                    }
+                                    $totalGroupe = $groupeReservations->sum(fn($res) => $res->objet->prix_location * ($res->date_debut->diffInDays($res->date_fin) + 1));
                                 @endphp
-                                <p style="margin: 0; color: #2d3748; font-weight: 600; font-size: 1.125rem;">
-                                    {{ number_format($totalGroupe, 0) }} XOF
-                                </p>
+                                <p class="resa-price resa-price--lg mb-0">{{ number_format($totalGroupe, 0) }} XOF</p>
                             @else
+                                @php
+                                    $hasLitigeFirst = $reservationIdsAvecLitige->contains($firstReservation->id);
+                                    $hasAvisFirst = $reservationIdsAvecAvis->contains($firstReservation->id);
+                                @endphp
                                 <span class="badge-statut badge-{{ $firstReservation->statut }}">
-                                    @if($firstReservation->statut == 'en_attente')
-                                        En attente
-                                    @elseif($firstReservation->statut == 'confirmee')
-                                        Confirmée
-                                    @else
-                                        Annulée
+                                    @if($firstReservation->statut == 'en_attente') En attente
+                                    @elseif($firstReservation->statut == 'confirmee') Confirmée
+                                    @else Annulée
                                     @endif
                                 </span>
-                                <p style="margin: 0.5rem 0 0 0; color: #2d3748; font-weight: 600;">
-                                    {{ number_format($firstReservation->objet->prix_location * ($firstReservation->date_debut->diffInDays($firstReservation->date_fin) + 1), 0) }} XOF
-                                </p>
+                                <p class="resa-price mb-0">{{ number_format($firstReservation->objet->prix_location * ($firstReservation->date_debut->diffInDays($firstReservation->date_fin) + 1), 0) }} XOF</p>
+                                <div class="resa-actions resa-actions--block">
+                                    <a href="{{ route('public.objets.show', $firstReservation->objet) }}" class="btn btn-sm btn-primary" title="Voir l'objet"><i class="fas fa-eye"></i></a>
+                                    <a href="{{ route('public.user.reservations.show', $firstReservation) }}" class="btn btn-sm btn-secondary" title="Historique des versements"><i class="fas fa-history"></i></a>
+                                    @if($firstReservation->statut == 'confirmee' && !$firstReservation->photo_reception)
+                                        <a href="{{ route('public.user.reservations.reception', $firstReservation) }}" class="btn btn-sm btn-info" style="background: #0ea5e9; color: white; border: none;" title="Confirmer la réception"><i class="fas fa-box-open"></i></a>
+                                    @elseif($firstReservation->statut == 'confirmee' && $firstReservation->photo_reception && !$hasAvisFirst)
+                                        <a href="{{ route('public.avis.create', ['reservation_id' => $firstReservation->id]) }}" class="btn btn-sm btn-success" style="background: #48bb78; color: white; border: none;" title="Clôturer et noter"><i class="fas fa-camera"></i></a>
+                                    @endif
+                                    @if(!$hasLitigeFirst)
+                                        <a href="{{ route('public.litiges.create', ['reservation_id' => $firstReservation->id]) }}" class="btn btn-sm btn-warning" style="background: #f59e0b; color: white; border: none;" title="Créer un litige"><i class="fas fa-exclamation-triangle"></i></a>
+                                    @endif
+                                </div>
                             @endif
                         </div>
                     </div>

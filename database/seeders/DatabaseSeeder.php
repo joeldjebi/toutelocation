@@ -21,5 +21,17 @@ class DatabaseSeeder extends Seeder
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+
+        // Créer le super admin
+        $this->call(SuperAdminSeeder::class);
+        
+        // Initialiser les paramètres
+        $this->call(SettingsSeeder::class);
+
+        // Modèles économiques (labels + explications)
+        $this->call(ModeleEconomiqueSeeder::class);
+
+        // Moyens de paiement (operateurs) pour modèle 2
+        $this->call(PaymentOperatorSeeder::class);
     }
 }

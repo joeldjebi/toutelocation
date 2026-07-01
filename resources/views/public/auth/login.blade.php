@@ -16,10 +16,10 @@
     }
     .auth-header {
         text-align: center;
-        margin-bottom: 2rem;
+        margin-bottom: 1.5rem;
     }
     .auth-logo {
-        margin-bottom: 1.5rem;
+        margin-bottom: 1rem;
     }
     .auth-logo img {
         height: 50px;
@@ -29,7 +29,7 @@
     .auth-header h1 {
         font-size: 2rem;
         color: #2d3748;
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.25rem;
     }
     .auth-header p {
         color: #718096;
@@ -37,15 +37,18 @@
     .form-check {
         display: flex;
         align-items: center;
-        margin-bottom: 1.5rem;
+        margin-bottom: 1rem;
+    }
+    .form-group {
+        margin-bottom: 1rem;
     }
     .form-check input {
         margin-right: 0.5rem;
     }
     .auth-footer {
         text-align: center;
-        margin-top: 1.5rem;
-        padding-top: 1.5rem;
+        margin-top: 1rem;
+        padding-top: 1rem;
         border-top: 1px solid #e2e8f0;
     }
     .auth-footer a {
@@ -64,9 +67,6 @@
     <div class="auth-container">
         <div class="auth-card">
             <div class="auth-header">
-                <div class="auth-logo">
-                    <img src="{{ asset('images/toutelocation.png') }}" alt="Toute Location">
-                </div>
                 <h1><i class="fas fa-sign-in-alt"></i> Connexion</h1>
                 <p>Connectez-vous à votre compte</p>
             </div>
@@ -115,8 +115,8 @@
                 </div>
 
                 <div class="form-check">
-                    <input type="checkbox" 
-                           name="remember" 
+                    <input type="checkbox"
+                           name="remember"
                            id="remember"
                            {{ old('remember') ? 'checked' : '' }}>
                     <label for="remember" style="margin: 0; cursor: pointer;">
@@ -130,7 +130,7 @@
             </form>
 
             <div class="auth-footer">
-                <p>Vous n'avez pas de compte ? 
+                <p>Vous n'avez pas de compte ?
                     <a href="{{ route('public.auth.register') }}">Créer un compte</a>
                 </p>
             </div>

@@ -31,11 +31,11 @@
             <span>Catalogue d'objets</span></a>
     </li>
 
-    <!-- Nav Item - Réservations -->
+    <!-- Nav Item - Demandes de location -->
     <li class="nav-item">
         <a class="nav-link" href="{{ route('admin.reservations.index') }}">
             <i class="fas fa-fw fa-calendar-check"></i>
-            <span>Réservations</span></a>
+            <span>Demandes de location</span></a>
     </li>
 
     <!-- Nav Item - Litiges -->
@@ -64,6 +64,21 @@
         <a class="nav-link" href="{{ route('admin.profile.index') }}">
             <i class="fas fa-fw fa-user"></i>
             <span>Mon profil</span></a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" href="{{ route('admin.balance.recharge') }}">
+            <i class="fas fa-fw fa-money-bill"></i>
+            <span>Recharger la balance</span></a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" href="{{ route('admin.balance.history') }}">
+            <i class="fas fa-fw fa-history"></i>
+            <span>Historique des paiements</span></a>
+    </li>
+    <li class="nav-item {{ request()->routeIs('admin.reversements.*') ? 'active' : '' }}">
+        <a class="nav-link" href="{{ route('admin.reversements.index') }}">
+            <i class="fas fa-fw fa-exchange-alt"></i>
+            <span>Reversements (virements)</span></a>
     </li>
 
 

@@ -31,6 +31,70 @@
             background-color: #d71514 !important;
             background-image: none !important;
         }
+        span.relative.z-0.inline-flex.rtl\:flex-row-reverse.shadow-sm.rounded-md svg {
+            width: 50px;
+        }
+
+        /* Styles pour rendre la balance plus visible */
+        .balance-nav-link {
+            padding: 0.5rem 1rem !important;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .balance-nav-link:hover {
+            background-color: #f8f9fc !important;
+        }
+
+        .balance-amount {
+            display: inline-block;
+            font-weight: 700 !important;
+            font-size: 1rem !important;
+            color: #1cc88a !important;
+            background: linear-gradient(135deg, #1cc88a 0%, #17a673 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-left: 0.5rem;
+            padding: 0.25rem 0.75rem;
+            background-color: rgba(28, 200, 138, 0.1);
+            border-radius: 6px;
+            border: 1px solid rgba(28, 200, 138, 0.2);
+        }
+
+        .balance-amount .balance-currency {
+            font-size: 0.85rem;
+            font-weight: 600;
+            opacity: 0.8;
+        }
+
+        .balance-pending-badge {
+            margin-left: 0.5rem;
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        /* Responsive: ajuster la taille sur petits écrans */
+        @media (max-width: 768px) {
+            .balance-amount {
+                font-size: 0.85rem !important;
+                padding: 0.2rem 0.5rem;
+            }
+
+            .balance-amount .balance-currency {
+                font-size: 0.75rem;
+            }
+        }
     </style>
 
 </head>
@@ -238,17 +302,151 @@
                             </div>
                         </li>
 
+                        <!-- Nav Item - Balance -->
+                        @php
+                            $adminUser = Auth::guard('admin')->user();
+                            $adminId = $adminUser ? $adminUser->id : null;
+                            $transactionsRecentes = $adminId ? \App\Models\Transaction::where('admin_id', $adminId)
+                                ->orderBy('created_at', 'desc')
+                                ->limit(5)
+                                ->get() : collect();
+                            $countTransactionsPending = $adminId ? \App\Models\Transaction::where('admin_id', $adminId)
+                                ->where('status', 'pending')
+                                ->count() : 0;
+                            $modeleEco = $adminUser ? ($adminUser->modele_economique ?? 'commission_prepayee') : 'commission_prepayee';
+                            $currentBalance = $adminUser ? $adminUser->balance : 0;
+                            $balancePaiementClient = $adminUser ? ($adminUser->balance_paiement_client ?? 0) : 0;
+                            $displayBalance = ($modeleEco === 'paiement_client') ? $balancePaiementClient : $currentBalance;
+                        @endphp
+                        <li class="nav-item dropdown no-arrow mx-1">
+                            <a class="nav-link dropdown-toggle balance-nav-link" href="#" id="balanceDropdown" role="button"
+                                data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                <i class="fas fa-wallet fa-fw"></i>
+                                <!-- Balance -->
+                                <span class="balance-amount">
+                                    {{ number_format($displayBalance, 0, ',', ' ') }} <span class="balance-currency">FCFA</span>
+                                </span>
+                                @if($countTransactionsPending > 0)
+                                    <span class="badge badge-warning badge-counter balance-pending-badge">{{ $countTransactionsPending }}</span>
+                                @endif
+                            </a>
+                            <!-- Dropdown - Balance -->
+                            <div class="dropdown-list dropdown-menu dropdown-menu-right shadow animated--grow-in"
+                                aria-labelledby="balanceDropdown">
+                                <h6 class="dropdown-header">
+                                    <i class="fas fa-wallet"></i> {{ $modeleEco === 'paiement_client' ? 'Balance paiement client' : 'Ma Balance' }}
+                                </h6>
+                                <div class="dropdown-item d-flex align-items-center">
+                                    <div class="mr-3">
+                                        <div class="icon-circle bg-success">
+                                            <i class="fas fa-coins text-white"></i>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-weight-bold">
+                                            {{ number_format($displayBalance, 0, ',', ' ') }} FCFA
+                                        </div>
+                                        <div class="small text-gray-500">
+                                            {{ $modeleEco === 'paiement_client' ? 'Paiements clients (moins commission)' : 'Solde disponible (recharge)' }}
+                                        </div>
+                                    </div>
+                                </div>
+                                @if($modeleEco === 'paiement_client')
+                                <div class="dropdown-item d-flex align-items-center">
+                                    <div class="mr-3">
+                                        <div class="icon-circle bg-primary">
+                                            <i class="fas fa-plus-circle text-white"></i>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-weight-bold">
+                                            {{ number_format($currentBalance, 0, ',', ' ') }} FCFA
+                                        </div>
+                                        <div class="small text-gray-500">
+                                            Balance recharge (prépayée)
+                                        </div>
+                                    </div>
+                                </div>
+                                @endif
+                                <div class="dropdown-divider"></div>
+                                <h6 class="dropdown-header">
+                                    <i class="fas fa-history"></i> Historique récent
+                                </h6>
+                                @if($transactionsRecentes->count() > 0)
+                                    @foreach($transactionsRecentes as $transaction)
+                                        <a class="dropdown-item d-flex align-items-center" href="{{ route('admin.balance.history') }}">
+                                            <div class="mr-3">
+                                                @if($transaction->status === 'completed')
+                                                    <div class="icon-circle bg-success">
+                                                        <i class="fas fa-check text-white"></i>
+                                                    </div>
+                                                @elseif($transaction->status === 'pending')
+                                                    <div class="icon-circle bg-warning">
+                                                        <i class="fas fa-clock text-white"></i>
+                                                    </div>
+                                                @else
+                                                    <div class="icon-circle bg-danger">
+                                                        <i class="fas fa-times text-white"></i>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                            <div>
+                                                <div class="small text-gray-500">{{ $transaction->created_at->format('d/m/Y à H:i') }}</div>
+                                                <span class="font-weight-bold">
+                                                    {{ number_format($transaction->amount, 0, ',', ' ') }} FCFA
+                                                </span>
+                                                <div class="small text-gray-500">
+                                                    @php
+                                                        $methods = [
+                                                            'wave' => 'Wave',
+                                                            'orange' => 'Orange Money',
+                                                            'mtn' => 'MTN',
+                                                            'moov' => 'Moov',
+                                                            'djamo' => 'DJAMO',
+                                                        ];
+                                                        $methodName = $methods[$transaction->payment_method] ?? $transaction->payment_method;
+                                                    @endphp
+                                                    {{ $methodName }}
+                                                    @if($transaction->status === 'completed')
+                                                        <span class="badge badge-success badge-sm">Réussi</span>
+                                                    @elseif($transaction->status === 'pending')
+                                                        <span class="badge badge-warning badge-sm">En attente</span>
+                                                    @else
+                                                        <span class="badge badge-danger badge-sm">Échoué</span>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </a>
+                                    @endforeach
+                                @else
+                                    <div class="dropdown-item text-center text-gray-500">
+                                        <i class="fas fa-inbox"></i> Aucune transaction
+                                    </div>
+                                @endif
+                                <div class="dropdown-divider"></div>
+                                <a class="dropdown-item text-center small text-gray-500" href="{{ route('admin.balance.recharge') }}">
+                                    <i class="fas fa-plus-circle fa-sm fa-fw mr-1"></i>
+                                    Recharger ma balance
+                                </a>
+                                <a class="dropdown-item text-center small text-gray-500" href="{{ route('admin.balance.history') }}">
+                                    <i class="fas fa-history fa-sm fa-fw mr-1"></i>
+                                    Voir tout l'historique
+                                </a>
+                            </div>
+                        </li>
+
                         <div class="topbar-divider d-none d-sm-block"></div>
 
                         <!-- Nav Item - User Information -->
+                        @if($adminUser)
                         <li class="nav-item dropdown no-arrow">
                             <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button"
                                 data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                 <span class="mr-2 d-none d-lg-inline text-gray-600 small">
-                                    {{ Auth::guard('admin')->user()->nom }} {{ Auth::guard('admin')->user()->prenoms }}
+                                    {{ $adminUser->nom }} {{ $adminUser->prenoms }}
                                 </span>
                                 <img class="img-profile rounded-circle"
-                                    src="https://ui-avatars.com/api/?name={{ urlencode(Auth::guard('admin')->user()->nom . ' ' . Auth::guard('admin')->user()->prenoms) }}&background=4e73df&color=fff&size=128"
+                                    src="https://ui-avatars.com/api/?name={{ urlencode($adminUser->nom . ' ' . $adminUser->prenoms) }}&background=4e73df&color=fff&size=128"
                                     alt="Profile">
                             </a>
                             <!-- Dropdown - User Information -->
@@ -256,13 +454,13 @@
                                 aria-labelledby="userDropdown">
                                 <div class="dropdown-item-text">
                                     <div class="text-truncate">
-                                        <strong>{{ Auth::guard('admin')->user()->nom }} {{ Auth::guard('admin')->user()->prenoms }}</strong>
+                                        <strong>{{ $adminUser->nom }} {{ $adminUser->prenoms }}</strong>
                                     </div>
                                     <div class="text-truncate text-muted small">
-                                        {{ Auth::guard('admin')->user()->email }}
+                                        {{ $adminUser->email }}
                                     </div>
                                     <div class="text-truncate text-muted small">
-                                        {{ Auth::guard('admin')->user()->nom_structure }}
+                                        {{ $adminUser->nom_structure }}
                                     </div>
                                 </div>
                                 <div class="dropdown-divider"></div>
@@ -288,6 +486,7 @@
                                 </form>
                             </div>
                         </li>
+                        @endif
 
                     </ul>
 

@@ -11,13 +11,18 @@ class Objet extends Model
 
     protected $fillable = [
         'nom',
+        'type',
         'description',
         'categorie_id',
+        'sous_categorie_id',
+        'type_location_id',
         'prix_location',
         'prix_caution',
         'disponible',
         'etat',
         'localisation',
+        'ville_id',
+        'commune_id',
         'image',
         'admin_id',
     ];
@@ -42,6 +47,38 @@ class Objet extends Model
     public function categorie()
     {
         return $this->belongsTo(Categorie::class);
+    }
+
+    /**
+     * Relation avec la sous-catégorie de l'objet
+     */
+    public function sousCategorie()
+    {
+        return $this->belongsTo(SousCategorie::class);
+    }
+
+    /**
+     * Relation avec le type de location
+     */
+    public function typeLocation()
+    {
+        return $this->belongsTo(TypeLocation::class);
+    }
+
+    /**
+     * Relation avec la ville
+     */
+    public function ville()
+    {
+        return $this->belongsTo(Ville::class);
+    }
+
+    /**
+     * Relation avec la commune
+     */
+    public function commune()
+    {
+        return $this->belongsTo(Commune::class);
     }
 
     /**

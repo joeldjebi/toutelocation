@@ -30,7 +30,7 @@
     .reservation-object img {
         width: 80px;
         height: 80px;
-        object-fit: cover;
+        object-fit: contain;
         border-radius: 8px;
     }
     .reservation-form {
@@ -78,12 +78,25 @@
         <i class="fas fa-arrow-left"></i> Retour
     </a>
 
+    @if(session('error'))
+        <div class="alert alert-danger" style="margin-bottom: 1.5rem;">
+            <i class="fas fa-exclamation-circle"></i> {{ session('error') }}
+        </div>
+    @endif
+
     <div class="reservation-container">
         <div class="reservation-header">
             <h1>Réserver cet objet</h1>
             <div class="reservation-object">
-                @if($objet->image)
-                    <img src="{{ asset('storage/' . $objet->image) }}" alt="{{ $objet->nom }}">
+                @php
+                    // Déterminer quelle image utiliser
+                    $imageToUse = $objet->image;
+                    if (!$imageToUse && $objet->type === 'service' && $objet->categorie && $objet->categorie->image) {
+                        $imageToUse = $objet->categorie->image;
+                    }
+                @endphp
+                @if($imageToUse)
+                    <img src="/{{ $imageToUse }}" alt="{{ $objet->nom }}">
                 @else
                     <div style="width: 80px; height: 80px; background: #e2e8f0; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #cbd5e0;">
                         <i class="fas fa-image"></i>
@@ -115,11 +128,12 @@
 
                 <h3 style="margin-bottom: 1.5rem; color: #2d3748;">Vos informations</h3>
 
-                @auth
+                @php $currentClient = Auth::guard('web')->user() ?? Auth::guard('admin')->user(); @endphp
+                @if($currentClient)
                     <div class="alert alert-success" style="margin-bottom: 1.5rem;">
-                        <i class="fas fa-user-check"></i> Vous êtes connecté en tant que <strong>{{ auth()->user()->name }}</strong>
+                        <i class="fas fa-user-check"></i> Vous êtes connecté en tant que <strong>{{ $currentClient->name ?? ($currentClient->nom . ' ' . $currentClient->prenoms) }}</strong>
                     </div>
-                @endauth
+                @endif
 
                 <div class="form-row">
                     <div class="form-group">
@@ -127,7 +141,7 @@
                         <input type="text"
                                name="nom"
                                class="form-control @error('nom') is-invalid @enderror"
-                               value="{{ old('nom', auth()->check() ? auth()->user()->nom : '') }}"
+                               value="{{ old('nom', $currentClient ? ($currentClient->nom ?? '') : '') }}"
                                required>
                         @error('nom')
                             <div class="text-danger">{{ $message }}</div>
@@ -139,7 +153,7 @@
                         <input type="text"
                                name="prenoms"
                                class="form-control @error('prenoms') is-invalid @enderror"
-                               value="{{ old('prenoms', auth()->check() ? auth()->user()->prenoms : '') }}"
+                               value="{{ old('prenoms', $currentClient ? ($currentClient->prenoms ?? '') : '') }}"
                                required>
                         @error('prenoms')
                             <div class="text-danger">{{ $message }}</div>
@@ -153,17 +167,17 @@
                         <input type="email"
                                name="email"
                                class="form-control @error('email') is-invalid @enderror"
-                               value="{{ old('email', auth()->check() ? auth()->user()->email : '') }}"
-                               {{ auth()->check() ? 'readonly' : 'required' }}
-                               style="{{ auth()->check() ? 'background-color: #f7fafc;' : '' }}">
+                               value="{{ old('email', $currentClient ? $currentClient->email : '') }}"
+                               {{ $currentClient ? 'readonly' : 'required' }}
+                               style="{{ $currentClient ? 'background-color: #f7fafc;' : '' }}">
                         @error('email')
                             <div class="text-danger">{{ $message }}</div>
                         @enderror
-                        @auth
+                        @if($currentClient)
                             <small style="color: #718096; font-size: 0.875rem; margin-top: 0.25rem; display: block;">
                                 <i class="fas fa-info-circle"></i> L'email de votre compte ne peut pas être modifié
                             </small>
-                        @endauth
+                        @endif
                     </div>
 
                     <div class="form-group">
@@ -171,7 +185,7 @@
                         <input type="tel"
                                name="telephone"
                                class="form-control @error('telephone') is-invalid @enderror"
-                               value="{{ old('telephone', auth()->check() ? auth()->user()->telephone : '') }}"
+                               value="{{ old('telephone', $currentClient ? ($currentClient->telephone ?? $currentClient->mobile ?? '') : '') }}"
                                required>
                         @error('telephone')
                             <div class="text-danger">{{ $message }}</div>
@@ -179,7 +193,7 @@
                     </div>
                 </div>
 
-                @guest
+                @if(!$currentClient)
                 <div class="form-group" style="background: #f7fafc; padding: 1.5rem; border-radius: 8px; margin-top: 1rem; border: 1px solid #e2e8f0;">
                     <div style="display: flex; align-items: start; gap: 0.75rem; margin-bottom: 1rem;">
                         <input type="checkbox"
@@ -212,7 +226,7 @@
                         </div>
                     </div>
                 </div>
-                @endguest
+                @endif
 
                 <h3 style="margin: 2rem 0 1.5rem; color: #2d3748;">Période de location</h3>
 
@@ -255,6 +269,29 @@
                         <div class="text-danger">{{ $message }}</div>
                     @enderror
                 </div>
+
+                @if(($objet->admin->modele_economique ?? null) === 'paiement_client')
+                    <div class="form-group">
+                        <label class="form-label">Moyen de paiement *</label>
+                        <select
+                            name="payment_method"
+                            class="form-control @error('payment_method') is-invalid @enderror"
+                            required>
+                            <option value="" disabled {{ old('payment_method') ? '' : 'selected' }}>Sélectionnez un moyen de paiement</option>
+                            @foreach(($paymentOperators ?? collect())->all() as $op)
+                                <option value="{{ $op->code }}" {{ old('payment_method') == $op->code ? 'selected' : '' }}>
+                                    {{ $op->libelle }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('payment_method')
+                            <div class="text-danger">{{ $message }}</div>
+                        @enderror
+                        <small class="text-muted" style="display:block;margin-top:.35rem;">
+                            Vous paierez via Jeko au moment de la confirmation par le propriétaire.
+                        </small>
+                    </div>
+                @endif
 
                 <div class="price-summary" id="priceSummary" style="display: none;">
                     <h4 style="margin-bottom: 1rem; color: #2d3748;">Récapitulatif</h4>
@@ -302,22 +339,19 @@
         const dateDebut = dateDebutInput.value;
         const dateFin = dateFinInput.value;
 
-        if (dateDebut && dateFin && dateFin > dateDebut) {
-            const debut = new Date(dateDebut);
-            const fin = new Date(dateFin);
-            const diffTime = Math.abs(fin - debut);
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        if (dateDebut && dateFin && dateFin >= dateDebut) {
+            const debut = new Date(dateDebut + 'T00:00:00');
+            const fin = new Date(dateFin + 'T00:00:00');
+            const diffTime = fin - debut;
+            const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+            const nbJours = diffDays + 1;
 
-            if (diffDays > 0) {
-                const totalLocation = prixLocation * diffDays;
-                const total = totalLocation + prixCaution;
+            const totalLocation = prixLocation * nbJours;
+            const total = totalLocation + prixCaution;
 
-                nbJoursSpan.textContent = diffDays + ' jour(s)';
-                totalPrixSpan.textContent = new Intl.NumberFormat('fr-FR').format(total) + ' XOF';
-                priceSummary.style.display = 'block';
-            } else {
-                priceSummary.style.display = 'none';
-            }
+            nbJoursSpan.textContent = nbJours + ' jour(s)';
+            totalPrixSpan.textContent = new Intl.NumberFormat('fr-FR').format(total) + ' XOF';
+            priceSummary.style.display = 'block';
         } else {
             priceSummary.style.display = 'none';
         }
@@ -331,6 +365,11 @@
     });
 
     dateFinInput.addEventListener('change', calculatePrice);
+
+    if (dateDebutInput.value) {
+        dateFinInput.min = dateDebutInput.value;
+    }
+    calculatePrice();
 
     // Gestion de l'affichage du champ mot de passe
     const creerCompteCheckbox = document.getElementById('creer_compte');

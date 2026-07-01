@@ -147,9 +147,9 @@
                 <div class="col-md-4">
                     <div class="form-group">
                         <label>Rechercher</label>
-                        <input type="text" 
-                               name="search" 
-                               class="form-control" 
+                        <input type="text"
+                               name="search"
+                               class="form-control"
                                placeholder="Sujet, description..."
                                value="{{ request('search') }}">
                     </div>

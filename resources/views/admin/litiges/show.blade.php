@@ -135,11 +135,11 @@
                         @foreach($litige->photos as $index => $photo)
                             <div class="col-md-6 mb-3">
                                 <div class="card">
-                                    <img src="{{ asset('storage/' . $photo) }}" 
-                                         class="card-img-top" 
+                                    <img src="/images/{{ $photo }}"
+                                         class="card-img-top"
                                          alt="Photo {{ $index + 1 }}"
                                          style="max-height: 300px; object-fit: cover; cursor: pointer;"
-                                         onclick="window.open('{{ asset('storage/' . $photo) }}', '_blank')">
+                                         onclick="window.open('{{ asset($photo) }}', '_blank')">
                                     <div class="card-body">
                                         <small class="text-muted">Photo {{ $index + 1 }}</small>
                                     </div>

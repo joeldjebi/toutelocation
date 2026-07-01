@@ -73,7 +73,7 @@
 
         <div class="profile-card">
             <h2><i class="fas fa-user"></i> Informations personnelles</h2>
-            
+
             <form method="POST" action="{{ route('public.user.profile.update') }}">
                 @csrf
                 @method('PATCH')
@@ -128,6 +128,89 @@
                     @enderror
                 </div>
 
+                @if($user->admin)
+                <div class="form-group">
+                    <label class="form-label">Modèle économique</label>
+                    @if(($proprietairePeutChangerModeleEco ?? false) && !($hasDemandeActiveModeleEco ?? false))
+                    <select name="modele_economique"
+                            id="modele_economique_select"
+                            class="form-control @error('modele_economique') is-invalid @enderror"
+                            required>
+                        @php $modeleCourant = old('modele_economique', $user->admin->modele_economique ?? 'commission_prepayee'); @endphp
+                        @foreach(($modelesEconomiques ?? collect()) as $m)
+                            <option value="{{ $m->code }}"
+                                    data-description="{{ $m->description }}"
+                                    data-ui-class="{{ $m->ui_class }}"
+                                    {{ $modeleCourant === $m->code ? 'selected' : '' }}>
+                                {{ $m->nom }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <div id="modele_economique_message" class="alert mt-2 mb-0" role="alert" style="font-size: 0.9rem;">
+                        {{-- Rempli par JS selon la sélection --}}
+                    </div>
+                    <small class="form-text text-muted">Vous pouvez modifier votre modèle économique si la plateforme l'autorise.</small>
+                    @error('modele_economique')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
+                    @else
+                    <input type="text"
+                           class="form-control bg-light"
+                           value="{{ $user->admin->modele_economique === 'commission_prepayee' ? 'Commission prépayée' : ($user->admin->modele_economique === 'paiement_client' ? 'Paiement client' : ($user->admin->modele_economique ?? '—')) }}"
+                           readonly
+                           disabled>
+                    @if($hasDemandeActiveModeleEco ?? false)
+                        <small class="form-text text-muted">Vous ne pouvez pas changer votre modèle économique tant qu'une demande est en attente ou en cours.</small>
+                    @else
+                        <small class="form-text text-muted">Le changement de modèle économique est géré par l'équipe.</small>
+                    @endif
+                    @endif
+                </div>
+                @endif
+
+                @php
+                    $currentVilleId = old('ville_id', $user->ville_id);
+                    $currentCommuneId = old('commune_id', $user->commune_id);
+                @endphp
+                <div class="form-group" id="ville-commune-wrapper" data-communes-url="{{ url('objets/villes') }}">
+                    <label class="form-label">Ville</label>
+                    <select name="ville_id"
+                            id="ville_id"
+                            class="form-control @error('ville_id') is-invalid @enderror">
+                        <option value="">— Choisir une ville —</option>
+                        @foreach($villes as $ville)
+                            <option value="{{ $ville->id }}" {{ $currentVilleId == $ville->id ? 'selected' : '' }}>
+                                {{ $ville->nom }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('ville_id')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="form-group" id="commune-wrapper" style="{{ $currentVilleId ? '' : 'display: none;' }}">
+                    <label class="form-label">Commune</label>
+                    <select name="commune_id"
+                            id="commune_id"
+                            class="form-control @error('commune_id') is-invalid @enderror">
+                        <option value="">— Choisir une commune —</option>
+                        @if($currentVilleId)
+                            @php
+                                $communesList = \App\Models\Commune::where('ville_id', $currentVilleId)->orderBy('nom')->get();
+                            @endphp
+                            @foreach($communesList as $commune)
+                                <option value="{{ $commune->id }}" {{ $currentCommuneId == $commune->id ? 'selected' : '' }}>
+                                    {{ $commune->nom }}
+                                </option>
+                            @endforeach
+                        @endif
+                    </select>
+                    @error('commune_id')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
+                </div>
+
                 <div style="display: flex; gap: 1rem; margin-top: 2rem;">
                     <button type="submit" class="btn btn-primary">
                         <i class="fas fa-save"></i> Enregistrer les modifications
@@ -160,4 +243,70 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function() {
+    var villeSelect = document.getElementById('ville_id');
+    var communeSelect = document.getElementById('commune_id');
+    var communeWrapper = document.getElementById('commune-wrapper');
+    var wrapper = document.getElementById('ville-commune-wrapper');
+    if (!wrapper) return;
+    var baseUrl = wrapper.getAttribute('data-communes-url');
+
+    if (!villeSelect || !communeSelect) return;
+
+    villeSelect.addEventListener('change', function() {
+        var villeId = this.value;
+        communeSelect.innerHTML = '<option value="">— Choisir une commune —</option>';
+        communeSelect.disabled = true;
+
+        if (!villeId) {
+            communeWrapper.style.display = 'none';
+            return;
+        }
+
+        communeWrapper.style.display = 'block';
+        fetch(baseUrl + '/' + villeId + '/communes', {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        })
+            .then(function(r) { return r.json(); })
+            .then(function(communes) {
+                communes.forEach(function(c) {
+                    var opt = document.createElement('option');
+                    opt.value = c.id;
+                    opt.textContent = c.nom;
+                    communeSelect.appendChild(opt);
+                });
+                communeSelect.disabled = false;
+            })
+            .catch(function() {
+                communeSelect.disabled = false;
+            });
+    });
+})();
+
+(function() {
+    var select = document.getElementById('modele_economique_select');
+    var messageEl = document.getElementById('modele_economique_message');
+    if (!select || !messageEl) return;
+    function updateMessage() {
+        var opt = select.options[select.selectedIndex];
+        if (!opt) return;
+        var text = opt.getAttribute('data-description') || '';
+        var cls = opt.getAttribute('data-ui-class') || 'alert-info';
+
+        if (text.trim()) {
+            messageEl.textContent = text;
+            messageEl.className = 'alert mt-2 mb-0 ' + cls;
+            messageEl.style.display = '';
+        } else {
+            messageEl.style.display = 'none';
+        }
+    }
+    select.addEventListener('change', updateMessage);
+    updateMessage();
+})();
+</script>
+@endpush
 

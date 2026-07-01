@@ -14,8 +14,28 @@
                     <div class="col-sm-8">{{ $objet->nom }}</div>
                 </div>
                 <div class="row mb-3">
+                    <div class="col-sm-4"><strong>Type :</strong></div>
+                    <div class="col-sm-8">
+                        @if($objet->type === 'service')
+                            <span class="badge badge-info">Service</span>
+                        @else
+                            <span class="badge badge-secondary">Objet physique</span>
+                        @endif
+                    </div>
+                </div>
+                <div class="row mb-3">
                     <div class="col-sm-4"><strong>Catégorie :</strong></div>
                     <div class="col-sm-8">{{ $objet->categorie ? $objet->categorie->nom : '-' }}</div>
+                </div>
+                @if($objet->sousCategorie)
+                <div class="row mb-3">
+                    <div class="col-sm-4"><strong>Sous-catégorie :</strong></div>
+                    <div class="col-sm-8">{{ $objet->sousCategorie->nom }}</div>
+                </div>
+                @endif
+                <div class="row mb-3">
+                    <div class="col-sm-4"><strong>Type de location :</strong></div>
+                    <div class="col-sm-8">{{ $objet->typeLocation ? $objet->typeLocation->nom : '-' }}</div>
                 </div>
                 @if($objet->description)
                 <div class="row mb-3">
@@ -27,12 +47,11 @@
                     <div class="col-sm-4"><strong>Prix de location :</strong></div>
                     <div class="col-sm-8">{{ number_format($objet->prix_location, 0) }} XOF</div>
                 </div>
-                @if($objet->prix_caution)
                 <div class="row mb-3">
                     <div class="col-sm-4"><strong>Caution :</strong></div>
-                    <div class="col-sm-8">{{ number_format($objet->prix_caution, 0) }} XOF</div>
+                    <div class="col-sm-8">{{ $objet->prix_caution ? number_format($objet->prix_caution, 0) . ' XOF' : 'Aucune' }}</div>
                 </div>
-                @endif
+                @if($objet->type === 'objet')
                 <div class="row mb-3">
                     <div class="col-sm-4"><strong>État :</strong></div>
                     <div class="col-sm-8">
@@ -47,6 +66,7 @@
                         {{ $etats[$objet->etat] ?? $objet->etat }}
                     </div>
                 </div>
+                @endif
                 <div class="row mb-3">
                     <div class="col-sm-4"><strong>Disponible :</strong></div>
                     <div class="col-sm-8">
@@ -63,6 +83,17 @@
                     <div class="col-sm-8">{{ $objet->localisation }}</div>
                 </div>
                 @endif
+                @if($objet->ville || $objet->commune)
+                <div class="row mb-3">
+                    <div class="col-sm-4"><strong>Ville / Commune :</strong></div>
+                    <div class="col-sm-8">
+                        {{ $objet->ville ? $objet->ville->nom : '' }}{{ $objet->ville && $objet->commune ? ' - ' : '' }}{{ $objet->commune ? $objet->commune->nom : '' }}
+                        @if(!$objet->ville && !$objet->commune)
+                            -
+                        @endif
+                    </div>
+                </div>
+                @endif
                 <div class="row mb-3">
                     <div class="col-sm-4"><strong>Créé par :</strong></div>
                     <div class="col-sm-8">{{ $objet->admin->nom }} {{ $objet->admin->prenoms }}</div>
@@ -71,6 +102,12 @@
                     <div class="col-sm-4"><strong>Date de création :</strong></div>
                     <div class="col-sm-8">{{ $objet->created_at->format('d/m/Y H:i') }}</div>
                 </div>
+                @if($objet->updated_at && $objet->updated_at != $objet->created_at)
+                <div class="row mb-3">
+                    <div class="col-sm-4"><strong>Dernière modification :</strong></div>
+                    <div class="col-sm-8">{{ $objet->updated_at->format('d/m/Y H:i') }}</div>
+                </div>
+                @endif
             </div>
         </div>
 
@@ -130,7 +167,7 @@
             </div>
             <div class="card-body text-center">
                 @if($objet->image)
-                    <img src="{{ asset('storage/' . $objet->image) }}" 
+                    <img src="/{{ $objet->image }}" 
                          alt="{{ $objet->nom }}" 
                          class="img-fluid" 
                          style="max-height: 400px; border-radius: 4px;">
@@ -141,19 +178,23 @@
         </div>
         <div class="card shadow">
             <div class="card-body">
-                <a href="{{ route('admin.objets.edit', $objet) }}" class="btn btn-warning btn-block">
-                    <i class="fas fa-edit"></i> Modifier
-                </a>
-                <form action="{{ route('admin.objets.destroy', $objet) }}" 
-                      method="POST" 
-                      class="mt-2"
-                      onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet objet ?')">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-danger btn-block">
-                        <i class="fas fa-trash"></i> Supprimer
-                    </button>
-                </form>
+                @if($peutModifierSupprimer ?? true)
+                    <a href="{{ route('admin.objets.edit', $objet) }}" class="btn btn-warning btn-block">
+                        <i class="fas fa-edit"></i> Modifier
+                    </a>
+                    <form action="{{ route('admin.objets.destroy', $objet) }}" 
+                          method="POST" 
+                          class="mt-2"
+                          onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet objet ?')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-danger btn-block">
+                            <i class="fas fa-trash"></i> Supprimer
+                        </button>
+                    </form>
+                @else
+                    <p class="text-muted mb-2"><i class="fas fa-info-circle"></i> Modifier / Supprimer indisponible : une ou plusieurs demandes sont en attente ou en cours.</p>
+                @endif
                 <a href="{{ route('admin.objets.index') }}" class="btn btn-secondary btn-block mt-2">
                     <i class="fas fa-arrow-left"></i> Retour à la liste
                 </a>

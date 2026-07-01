@@ -75,6 +75,14 @@
         </button>
     </div>
 @endif
+@if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ session('error') }}
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+        </button>
+    </div>
+@endif
 
 <div class="card shadow mb-4">
     <div class="card-header py-3">
@@ -86,9 +94,9 @@
                 <div class="col-md-4">
                     <div class="form-group">
                         <label>Rechercher</label>
-                        <input type="text" 
-                               name="search" 
-                               class="form-control" 
+                        <input type="text"
+                               name="search"
+                               class="form-control"
                                placeholder="Nom, prénoms, email..."
                                value="{{ request('search') }}">
                     </div>
@@ -175,6 +183,8 @@
                                                 <strong>{{ $reservation->nom }} {{ $reservation->prenoms }}</strong>
                                                 @if($reservation->user)
                                                     <br><small class="text-muted"><i class="fas fa-user-check"></i> Compte créé</small>
+                                                @elseif($reservation->admin)
+                                                    <br><small class="text-muted"><i class="fas fa-store"></i> Loueur (client)</small>
                                                 @endif
                                             </td>
                                             <td>
@@ -190,8 +200,34 @@
                                                 </small>
                                             </td>
                                             <td>
-                                                <i class="fas fa-envelope"></i> {{ $reservation->email }}<br>
-                                                <i class="fas fa-phone"></i> {{ $reservation->telephone }}
+                                                @php
+                                                    $isOwnerAdmin = (int) ($reservation->objet->admin_id ?? 0) === (int) auth('admin')->id();
+                                                    $modeleEco = $reservation->objet->admin->modele_economique ?? 'commission_prepayee';
+                                                    $peutVoirContact = true;
+
+                                                    if ($isOwnerAdmin) {
+                                                        if ($modeleEco === 'paiement_client') {
+                                                            $peutVoirContact = $reservation->statut === 'confirmee' && (bool) $reservation->paye;
+                                                        } else {
+                                                            // commission_prepayee (prépayé)
+                                                            $peutVoirContact = $reservation->statut === 'confirmee';
+                                                        }
+                                                    }
+                                                @endphp
+
+                                                @if($peutVoirContact)
+                                                    <i class="fas fa-envelope"></i> {{ $reservation->email }}<br>
+                                                    <i class="fas fa-phone"></i> {{ $reservation->telephone }}
+                                                @else
+                                                    <span class="text-muted small">
+                                                        <i class="fas fa-lock"></i>
+                                                        @if($modeleEco === 'paiement_client')
+                                                            Contact disponible après paiement du client.
+                                                        @else
+                                                            Contact disponible après confirmation.
+                                                        @endif
+                                                    </span>
+                                                @endif
                                             </td>
                                             <td>
                                                 <span class="badge badge-statut badge-{{ $reservation->statut }}">
@@ -207,18 +243,19 @@
                                             <td>{{ $reservation->created_at->format('d/m/Y H:i') }}</td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <button type="button" 
-                                                            class="btn btn-sm btn-info" 
-                                                            data-toggle="modal" 
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-info"
+                                                            data-toggle="modal"
                                                             data-target="#modalReservation{{ $reservation->id }}">
                                                         <i class="fas fa-eye"></i>
                                                     </button>
+                                                    @if((int) $reservation->objet->admin_id === (int) auth('admin')->id())
                                                     @php
                                                         $factureExistant = \App\Models\Facture::where('reservation_id', $reservation->id)->exists();
                                                     @endphp
                                                     @if(!$factureExistant && $reservation->statut == 'confirmee')
-                                                        <a href="{{ route('admin.factures.create', ['reservation_id' => $reservation->id]) }}" 
-                                                           class="btn btn-sm btn-primary" 
+                                                        <a href="{{ route('admin.factures.create', ['reservation_id' => $reservation->id]) }}"
+                                                           class="btn btn-sm btn-primary"
                                                            title="Créer une facture">
                                                             <i class="fas fa-file-invoice"></i>
                                                         </a>
@@ -226,38 +263,34 @@
                                                         @php
                                                             $facture = \App\Models\Facture::where('reservation_id', $reservation->id)->first();
                                                         @endphp
-                                                        <a href="{{ route('admin.factures.show', $facture) }}" 
-                                                           class="btn btn-sm btn-success" 
+                                                        <a href="{{ route('admin.factures.show', $facture) }}"
+                                                           class="btn btn-sm btn-success"
                                                            title="Voir la facture">
                                                             <i class="fas fa-file-invoice-dollar"></i>
                                                         </a>
                                                     @endif
-                                                    @if($reservation->statut == 'en_attente')
+                                                    @endif
+                                                    @if($reservation->statut == 'en_attente' && (int) $reservation->objet->admin_id === (int) auth('admin')->id())
                                                         <div class="btn-group" role="group">
-                                                            <button type="button" 
-                                                                    class="btn btn-sm btn-success dropdown-toggle" 
-                                                                    data-toggle="dropdown">
-                                                                <i class="fas fa-cog"></i>
-                                                            </button>
-                                                            <div class="dropdown-menu">
-                                                                <form action="{{ route('admin.reservations.updateStatut', $reservation) }}" method="POST" class="d-inline">
-                                                                    @csrf
-                                                                    @method('PATCH')
-                                                                    <input type="hidden" name="statut" value="confirmee">
-                                                                    <button type="submit" class="dropdown-item text-success">
-                                                                        <i class="fas fa-check"></i> Confirmer
-                                                                    </button>
-                                                                </form>
-                                                                <form action="{{ route('admin.reservations.updateStatut', $reservation) }}" method="POST" class="d-inline">
-                                                                    @csrf
-                                                                    @method('PATCH')
-                                                                    <input type="hidden" name="statut" value="annulee">
-                                                                    <button type="submit" class="dropdown-item text-danger" onclick="return confirm('Êtes-vous sûr de vouloir annuler cette réservation ?')">
-                                                                        <i class="fas fa-times"></i> Annuler
-                                                                    </button>
-                                                                </form>
-                                                            </div>
+                                                            <form action="{{ route('admin.reservations.updateStatut', $reservation) }}" method="POST" class="d-inline" id="form-confirm-{{ $reservation->id }}">
+                                                                @csrf
+                                                                @method('PATCH')
+                                                                <input type="hidden" name="statut" value="confirmee">
+                                                                <button type="submit" class="btn btn-sm btn-success" title="Confirmer">
+                                                                    <i class="fas fa-check"></i>
+                                                                </button>
+                                                            </form>
+                                                            <form action="{{ route('admin.reservations.updateStatut', $reservation) }}" method="POST" class="d-inline" onsubmit="return confirm('Êtes-vous sûr de vouloir annuler cette réservation ?');">
+                                                                @csrf
+                                                                @method('PATCH')
+                                                                <input type="hidden" name="statut" value="annulee">
+                                                                <button type="submit" class="btn btn-sm btn-danger" title="Annuler">
+                                                                    <i class="fas fa-times"></i>
+                                                                </button>
+                                                            </form>
                                                         </div>
+                                                    @elseif($reservation->statut == 'en_attente' && (int) $reservation->admin_id === (int) auth('admin')->id())
+                                                        <span class="badge badge-secondary"><i class="fas fa-hourglass-half"></i> En attente du propriétaire</span>
                                                     @endif
                                                 </div>
                                             </td>
@@ -279,16 +312,48 @@
                                                     <h6><strong>Informations client</strong></h6>
                                                     <p>
                                                         <strong>Nom :</strong> {{ $reservation->nom }} {{ $reservation->prenoms }}<br>
-                                                        <strong>Email :</strong> {{ $reservation->email }}<br>
-                                                        <strong>Téléphone :</strong> {{ $reservation->telephone }}
+                                                        @php
+                                                            $isOwnerAdmin = (int) ($reservation->objet->admin_id ?? 0) === (int) auth('admin')->id();
+                                                            $modeleEco = $reservation->objet->admin->modele_economique ?? 'commission_prepayee';
+                                                            $peutVoirContact = true;
+
+                                                            if ($isOwnerAdmin) {
+                                                                if ($modeleEco === 'paiement_client') {
+                                                                    $peutVoirContact = $reservation->statut === 'confirmee' && (bool) $reservation->paye;
+                                                                } else {
+                                                                    $peutVoirContact = $reservation->statut === 'confirmee';
+                                                                }
+                                                            }
+                                                        @endphp
+
+                                                        @if($peutVoirContact)
+                                                            <strong>Email :</strong> {{ $reservation->email }}<br>
+                                                            <strong>Téléphone :</strong> {{ $reservation->telephone }}
+                                                        @else
+                                                            <span class="text-muted small">
+                                                                <i class="fas fa-lock"></i>
+                                                                @if($modeleEco === 'paiement_client')
+                                                                    Contact disponible après paiement du client.
+                                                                @else
+                                                                    Contact disponible après confirmation.
+                                                                @endif
+                                                            </span>
+                                                        @endif
                                                         @if($reservation->user)
                                                             <br><span class="badge badge-info"><i class="fas fa-user-check"></i> Compte utilisateur créé</span>
+                                                        @elseif($reservation->admin)
+                                                            <br><span class="badge badge-secondary"><i class="fas fa-store"></i> Loueur (client)</span>
                                                         @endif
                                                     </p>
                                                 </div>
                                                 <div class="col-md-6">
                                                     <h6><strong>Objet réservé</strong></h6>
-                                                    <p>
+                                                    @if($reservation->objet->image)
+                                                        <div class="mb-2">
+                                                            <img src="/{{ $reservation->objet->image }}" alt="{{ $reservation->objet->nom }}" class="img-fluid rounded" style="max-height: 180px; object-fit: cover;">
+                                                        </div>
+                                                    @endif
+                                                    <p class="mb-0">
                                                         <strong>Nom :</strong> {{ $reservation->objet->nom }}<br>
                                                         <strong>Catégorie :</strong> {{ $reservation->objet->categorie->nom }}<br>
                                                         <strong>Prix/jour :</strong> {{ number_format($reservation->objet->prix_location, 0) }} XOF
@@ -311,7 +376,7 @@
                                                         @if($reservation->objet->prix_caution)
                                                             <strong>Caution :</strong> {{ number_format($reservation->objet->prix_caution, 0) }} XOF<br>
                                                         @endif
-                                                        <strong>Statut :</strong> 
+                                                        <strong>Statut :</strong>
                                                         <span class="badge badge-statut badge-{{ $reservation->statut }}">
                                                             @if($reservation->statut == 'en_attente')
                                                                 En attente
@@ -330,14 +395,36 @@
                                                     <p class="bg-light p-3 rounded">{{ $reservation->message }}</p>
                                                 </div>
                                             @endif
+                                            @if($reservation->photo_reception || $reservation->photo_fin || $reservation->avis)
+                                                <div class="mb-3">
+                                                    <h6><strong><i class="fas fa-camera"></i> Retour client</strong></h6>
+                                                    @if($reservation->photo_reception)
+                                                        <div class="mb-2">
+                                                            <small class="text-muted">Photo réception :</small>
+                                                            <a href="/{{ $reservation->photo_reception }}" target="_blank"><img src="/{{ $reservation->photo_reception }}" alt="" class="img-fluid rounded border" style="max-height: 100px;"></a>
+                                                            @if($reservation->commentaire_reception)<p class="small mb-0 mt-1">{{ Str::limit($reservation->commentaire_reception, 80) }}</p>@endif
+                                                        </div>
+                                                    @endif
+                                                    @if($reservation->photo_fin || $reservation->avis)
+                                                        <div>
+                                                            <small class="text-muted">Fin de location :</small>
+                                                            @if($reservation->photo_fin)<a href="/{{ $reservation->photo_fin }}" target="_blank"><img src="/{{ $reservation->photo_fin }}" alt="" class="img-fluid rounded border mr-2" style="max-height: 100px;"></a>@endif
+                                                            @if($reservation->avis)
+                                                                <span class="text-warning">@for($i = 1; $i <= $reservation->avis->note; $i++)★@endfor</span> {{ $reservation->avis->note }}/5
+                                                                @if($reservation->avis->commentaire)<p class="small mb-0 mt-1">{{ Str::limit($reservation->avis->commentaire, 80) }}</p>@endif
+                                                            @endif
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            @endif
                                             <div>
                                                 <small class="text-muted">
                                                     <strong>Date de demande :</strong> {{ $reservation->created_at->format('d/m/Y à H:i') }}
                                                 </small>
                                             </div>
                                         </div>
-                                        <div class="modal-footer">
-                                            @if($reservation->statut == 'en_attente')
+                                        <div class="modal-footer flex-wrap">
+                                            @if($reservation->statut == 'en_attente' && (int) $reservation->objet->admin_id === (int) auth('admin')->id())
                                                 <form action="{{ route('admin.reservations.updateStatut', $reservation) }}" method="POST" class="d-inline">
                                                     @csrf
                                                     @method('PATCH')
@@ -346,15 +433,50 @@
                                                         <i class="fas fa-check"></i> Confirmer
                                                     </button>
                                                 </form>
-                                                <form action="{{ route('admin.reservations.updateStatut', $reservation) }}" method="POST" class="d-inline">
+                                                <form action="{{ route('admin.reservations.updateStatut', $reservation) }}" method="POST" class="d-inline" onsubmit="return confirm('Êtes-vous sûr de vouloir annuler cette réservation ?');">
                                                     @csrf
                                                     @method('PATCH')
                                                     <input type="hidden" name="statut" value="annulee">
-                                                    <button type="submit" class="btn btn-danger" onclick="return confirm('Êtes-vous sûr de vouloir annuler cette réservation ?')">
+                                                    <button type="submit" class="btn btn-danger">
                                                         <i class="fas fa-times"></i> Annuler
                                                     </button>
                                                 </form>
+                                            @elseif($reservation->statut == 'en_attente' && (int) $reservation->admin_id === (int) auth('admin')->id())
+                                                <span class="text-muted"><i class="fas fa-info-circle"></i> En attente de la réponse du propriétaire</span>
                                             @endif
+                                            @if($reservation->statut == 'confirmee' && (int) $reservation->objet->admin_id === (int) auth('admin')->id() && ($reservation->objet->admin->modele_economique ?? null) === 'paiement_client' && !$reservation->loueur_confirme_reception && ($reservation->cloturee_at || $reservation->photo_reception))
+                                                <form action="{{ route('admin.reservations.confirmerReception', $reservation) }}" method="POST" class="d-inline">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="btn btn-info">
+                                                        <i class="fas fa-check-double"></i> J'ai reçu l'objet intact
+                                                    </button>
+                                                </form>
+                                            @elseif($reservation->statut == 'confirmee' && $reservation->loueur_confirme_reception)
+                                                <span class="text-success small"><i class="fas fa-check-circle"></i> Réception confirmée</span>
+                                            @endif
+
+                                            @php
+                                                $isOwner = (int) ($reservation->objet->admin_id ?? 0) === (int) auth('admin')->id();
+                                            @endphp
+                                            @if($reservation->statut == 'confirmee' && $isOwner && (($reservation->objet->admin->modele_economique ?? null) === 'paiement_client') && !$reservation->paye)
+                                                <form action="{{ route('admin.reservations.verifierPaiementClient', $reservation) }}" method="POST" class="d-inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-outline-primary">
+                                                        <i class="fas fa-sync-alt"></i> Vérifier paiement client
+                                                    </button>
+                                                </form>
+                                            @endif
+
+                                            @php $litigeExistant = ($reservationIdsAvecLitige ?? collect())->contains($reservation->id); @endphp
+                                            @if($reservation->statut == 'confirmee' && (int) $reservation->objet->admin_id === (int) auth('admin')->id() && $reservation->cloturee_at && !$reservation->loueur_confirme_reception && !$litigeExistant)
+                                                <a href="{{ route('admin.litiges.create', ['reservation_id' => $reservation->id]) }}" class="btn btn-warning">
+                                                    <i class="fas fa-exclamation-triangle"></i> Ouvrir un litige
+                                                </a>
+                                            @elseif($reservation->statut == 'confirmee' && $litigeExistant)
+                                                <span class="text-muted small"><i class="fas fa-info-circle"></i> Litige déjà ouvert</span>
+                                            @endif
+                                            <a href="{{ route('admin.reservations.show', $reservation) }}" class="btn btn-outline-primary">Voir la fiche</a>
                                             <button type="button" class="btn btn-secondary" data-dismiss="modal">Fermer</button>
                                         </div>
                                     </div>

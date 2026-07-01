@@ -173,13 +173,29 @@ class FactureController extends Controller
         $adminId = Auth::guard('admin')->id();
 
         // Vérifier que la facture appartient à un objet de l'admin
-        if ($facture->reservation->objet->admin_id !== $adminId) {
+        if ((int) $facture->reservation->objet->admin_id !== (int) $adminId) {
             abort(403);
         }
 
-        $facture->load(['reservation.objet.categorie', 'reservation.user']);
+        $facture->load(['reservation.objet.categorie', 'reservation.user', 'reservation.admin']);
 
         return view('admin.factures.show', compact('facture'));
+    }
+
+    /**
+     * Télécharger / imprimer la facture (vue avec logo pour impression ou enregistrement PDF)
+     */
+    public function download(Facture $facture)
+    {
+        $adminId = Auth::guard('admin')->id();
+
+        if ((int) $facture->reservation->objet->admin_id !== (int) $adminId) {
+            abort(403);
+        }
+
+        $facture->load(['reservation.objet.categorie', 'reservation.objet.admin', 'reservation.user', 'reservation.admin']);
+
+        return view('admin.factures.print', compact('facture'));
     }
 
     /**
@@ -190,7 +206,7 @@ class FactureController extends Controller
         $adminId = Auth::guard('admin')->id();
 
         // Vérifier que la facture appartient à un objet de l'admin
-        if ($facture->reservation->objet->admin_id !== $adminId) {
+        if ((int) $facture->reservation->objet->admin_id !== (int) $adminId) {
             abort(403);
         }
 

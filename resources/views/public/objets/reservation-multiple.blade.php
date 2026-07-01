@@ -36,7 +36,7 @@
     .reservation-object img {
         width: 80px;
         height: 80px;
-        object-fit: cover;
+        object-fit: contain;
         border-radius: 8px;
     }
     .reservation-form {
@@ -100,7 +100,7 @@
                 @foreach($objets as $objet)
                     <div class="reservation-object">
                         @if($objet->image)
-                            <img src="{{ asset('storage/' . $objet->image) }}" alt="{{ $objet->nom }}">
+                            <img src="/{{ $objet->image }}" alt="{{ $objet->nom }}">
                         @else
                             <div style="width: 80px; height: 80px; background: #e2e8f0; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #cbd5e0;">
                                 <i class="fas fa-image"></i>
@@ -148,11 +148,12 @@
 
                 <h3 style="margin-bottom: 1.5rem; color: #2d3748;">Vos informations</h3>
 
-                @auth
+                @php $currentClient = Auth::guard('web')->user() ?? Auth::guard('admin')->user(); @endphp
+                @if($currentClient)
                     <div class="alert alert-success" style="margin-bottom: 1.5rem;">
-                        <i class="fas fa-user-check"></i> Vous êtes connecté en tant que <strong>{{ auth()->user()->name }}</strong>
+                        <i class="fas fa-user-check"></i> Vous êtes connecté en tant que <strong>{{ $currentClient->name ?? ($currentClient->nom . ' ' . $currentClient->prenoms) }}</strong>
                     </div>
-                @endauth
+                @endif
 
                 <div class="form-row">
                     <div class="form-group">
@@ -160,7 +161,7 @@
                         <input type="text"
                                name="nom"
                                class="form-control @error('nom') is-invalid @enderror"
-                               value="{{ old('nom', auth()->check() ? auth()->user()->nom : '') }}"
+                               value="{{ old('nom', $currentClient ? ($currentClient->nom ?? '') : '') }}"
                                required>
                         @error('nom')
                             <div class="text-danger">{{ $message }}</div>
@@ -172,7 +173,7 @@
                         <input type="text"
                                name="prenoms"
                                class="form-control @error('prenoms') is-invalid @enderror"
-                               value="{{ old('prenoms', auth()->check() ? auth()->user()->prenoms : '') }}"
+                               value="{{ old('prenoms', $currentClient ? ($currentClient->prenoms ?? '') : '') }}"
                                required>
                         @error('prenoms')
                             <div class="text-danger">{{ $message }}</div>
@@ -186,17 +187,17 @@
                         <input type="email"
                                name="email"
                                class="form-control @error('email') is-invalid @enderror"
-                               value="{{ old('email', auth()->check() ? auth()->user()->email : '') }}"
-                               {{ auth()->check() ? 'readonly' : 'required' }}
-                               style="{{ auth()->check() ? 'background-color: #f7fafc;' : '' }}">
+                               value="{{ old('email', $currentClient ? $currentClient->email : '') }}"
+                               {{ $currentClient ? 'readonly' : 'required' }}
+                               style="{{ $currentClient ? 'background-color: #f7fafc;' : '' }}">
                         @error('email')
                             <div class="text-danger">{{ $message }}</div>
                         @enderror
-                        @auth
+                        @if($currentClient)
                             <small style="color: #718096; font-size: 0.875rem; margin-top: 0.25rem; display: block;">
                                 <i class="fas fa-info-circle"></i> L'email de votre compte ne peut pas être modifié
                             </small>
-                        @endauth
+                        @endif
                     </div>
 
                     <div class="form-group">
@@ -204,7 +205,7 @@
                         <input type="tel"
                                name="telephone"
                                class="form-control @error('telephone') is-invalid @enderror"
-                               value="{{ old('telephone', auth()->check() ? auth()->user()->telephone : '') }}"
+                               value="{{ old('telephone', $currentClient ? ($currentClient->telephone ?? $currentClient->mobile ?? '') : '') }}"
                                required>
                         @error('telephone')
                             <div class="text-danger">{{ $message }}</div>
@@ -212,7 +213,7 @@
                     </div>
                 </div>
 
-                @guest
+                @if(!$currentClient)
                 <div class="form-group" style="background: #f7fafc; padding: 1.5rem; border-radius: 8px; margin-top: 1rem; border: 1px solid #e2e8f0;">
                     <div style="display: flex; align-items: start; gap: 0.75rem; margin-bottom: 1rem;">
                         <input type="checkbox"
@@ -245,7 +246,7 @@
                         </div>
                     </div>
                 </div>
-                @endguest
+                @endif
 
                 <h3 style="margin: 2rem 0 1.5rem; color: #2d3748;">Période de location</h3>
 

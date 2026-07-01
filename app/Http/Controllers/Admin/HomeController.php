@@ -8,6 +8,7 @@ use App\Models\Reservation;
 use App\Models\Facture;
 use App\Models\Litige;
 use App\Models\Avis;
+use App\Models\ReversementOperation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -125,6 +126,22 @@ class HomeController extends Controller
             ->whereYear('date_paiement', now()->subMonth()->year)
             ->sum('montant_total');
 
+        // Reversements (virements) : stats et historique pour ce loueur
+        $reversementsQuery = ReversementOperation::whereHas('reservation.objet', function($q) use ($adminId) {
+            $q->where('admin_id', $adminId);
+        })->with('reservation.objet');
+        $statsReversements = [
+            'total_count' => (clone $reversementsQuery)->count(),
+            'total_montant' => (clone $reversementsQuery)->sum('montant'),
+            'location_count' => (clone $reversementsQuery)->where('type', 'location')->count(),
+            'location_montant' => (clone $reversementsQuery)->where('type', 'location')->sum('montant'),
+            'caution_count' => (clone $reversementsQuery)->where('type', 'caution')->count(),
+            'caution_montant' => (clone $reversementsQuery)->where('type', 'caution')->sum('montant'),
+        ];
+        $reversementsRecents = ReversementOperation::whereHas('reservation.objet', function($q) use ($adminId) {
+            $q->where('admin_id', $adminId);
+        })->with('reservation.objet')->latest('created_at')->limit(15)->get();
+
         return view('admin.dashboard', compact(
             'statsObjets',
             'statsReservations',
@@ -134,7 +151,9 @@ class HomeController extends Controller
             'reservationsRecentes',
             'reservationsAvenir',
             'revenusMois',
-            'revenusMoisPrecedent'
+            'revenusMoisPrecedent',
+            'statsReversements',
+            'reversementsRecents'
         ));
     }
 }

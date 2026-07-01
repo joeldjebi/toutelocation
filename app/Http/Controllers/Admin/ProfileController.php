@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ModeleEconomique;
+use App\Models\Reservation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -16,7 +18,14 @@ class ProfileController extends Controller
     public function profile()
     {
         $admin = Auth::guard('admin')->user();
-        return view('admin.profile.index', compact('admin'));
+        $proprietairePeutChangerModeleEco = (bool) \App\Models\Setting::get('proprietaire_peut_changer_modele_economique', false);
+        $hasDemandeActiveModeleEco = Reservation::whereHas('objet', function ($q) use ($admin) {
+            $q->where('admin_id', $admin->id);
+        })->whereIn('statut', ['en_attente', 'en_cours'])->exists();
+
+        $modelesEconomiques = ModeleEconomique::where('actif', true)->orderBy('id')->get();
+
+        return view('admin.profile.index', compact('admin', 'proprietairePeutChangerModeleEco', 'hasDemandeActiveModeleEco', 'modelesEconomiques'));
     }
 
     /**
@@ -26,19 +35,72 @@ class ProfileController extends Controller
     {
         $admin = Auth::guard('admin')->user();
 
-        $validated = $request->validate([
+        $rules = [
             'nom' => 'required|string|max:255',
             'prenoms' => 'required|string|max:255',
             'email' => ['required', 'email', 'max:255', Rule::unique('admins')->ignore($admin->id)],
             'mobile' => 'required|string|max:20',
             'nom_structure' => 'required|string|max:255',
             'adresse' => 'required|string',
-        ]);
+        ];
 
-        $admin->update($validated);
+        $proprietairePeutChangerModeleEco = (bool) \App\Models\Setting::get('proprietaire_peut_changer_modele_economique', false);
+        $hasDemandeActiveModeleEco = Reservation::whereHas('objet', function ($q) use ($admin) {
+            $q->where('admin_id', $admin->id);
+        })->whereIn('statut', ['en_attente', 'en_cours'])->exists();
+
+        if ($proprietairePeutChangerModeleEco && !$hasDemandeActiveModeleEco) {
+            $allowedCodes = ModeleEconomique::where('actif', true)->pluck('code')->all();
+            $allowedCodes = !empty($allowedCodes) ? $allowedCodes : ['commission_prepayee', 'paiement_client'];
+            $rules['modele_economique'] = ['nullable', Rule::in($allowedCodes)];
+        }
+
+        $validated = $request->validate($rules);
+
+        // Ne pas autoriser un update implicite si la clé n'est pas dans les rules
+        $admin->update(collect($validated)->except(['modele_economique'])->all());
+
+        if ($proprietairePeutChangerModeleEco && !$hasDemandeActiveModeleEco && array_key_exists('modele_economique', $validated) && $validated['modele_economique']) {
+            $admin->update(['modele_economique' => $validated['modele_economique']]);
+        }
 
         return redirect()->route('admin.profile.index')
             ->with('success', 'Votre profil a été mis à jour avec succès.');
+    }
+
+    /**
+     * Met à jour uniquement le modèle économique
+     */
+    public function updateModeleEconomique(Request $request)
+    {
+        $admin = Auth::guard('admin')->user();
+
+        $proprietairePeutChangerModeleEco = (bool) \App\Models\Setting::get('proprietaire_peut_changer_modele_economique', false);
+        if (!$proprietairePeutChangerModeleEco) {
+            return redirect()->route('admin.profile.index')
+                ->with('error', 'Le changement de modèle économique est désactivé par la plateforme.');
+        }
+
+        $hasDemandeActiveModeleEco = Reservation::whereHas('objet', function ($q) use ($admin) {
+            $q->where('admin_id', $admin->id);
+        })->whereIn('statut', ['en_attente', 'en_cours'])->exists();
+
+        if ($hasDemandeActiveModeleEco) {
+            return redirect()->route('admin.profile.index')
+                ->with('error', 'Vous ne pouvez pas changer votre modèle économique tant qu\'une demande est en attente ou en cours.');
+        }
+
+        $allowedCodes = ModeleEconomique::where('actif', true)->pluck('code')->all();
+        $allowedCodes = !empty($allowedCodes) ? $allowedCodes : ['commission_prepayee', 'paiement_client'];
+
+        $validated = $request->validate([
+            'modele_economique' => ['required', Rule::in($allowedCodes)],
+        ]);
+
+        $admin->update(['modele_economique' => $validated['modele_economique']]);
+
+        return redirect()->route('admin.profile.index')
+            ->with('success', 'Modèle économique mis à jour avec succès.');
     }
 
     /**

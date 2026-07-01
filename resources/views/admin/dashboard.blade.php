@@ -85,7 +85,7 @@
                     <div class="row">
                         <div class="col-md-3 mb-3">
                             <a href="{{ route('admin.objets.create') }}" class="btn btn-primary btn-block">
-                                <i class="fas fa-plus"></i> Ajouter un objet
+                                <i class="fas fa-plus"></i> Ajouter un objet ou un service
                             </a>
                         </div>
                         <div class="col-md-3 mb-3">
@@ -205,6 +205,71 @@
                     <i class="fas fa-exclamation-circle"></i> Nécessitent attention
                 </div>
                 <i class="fas fa-exclamation-circle stat-icon" style="color: #f6c23e;"></i>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="stat-card purple">
+                <div class="stat-label">Reversements (virements)</div>
+                <div class="stat-value">{{ $statsReversements['total_count'] }}</div>
+                <div class="stat-change">
+                    <i class="fas fa-money-bill-wave"></i> {{ number_format($statsReversements['total_montant'], 0) }} XOF total
+                </div>
+                <i class="fas fa-exchange-alt stat-icon" style="color: #667eea;"></i>
+            </div>
+        </div>
+    </div>
+
+    {{-- Historique des reversements --}}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="fas fa-history"></i> Historique des reversements (virements)
+                    </h6>
+                </div>
+                <div class="card-body">
+                    @if($reversementsRecents->count() > 0)
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" width="100%" cellspacing="0">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Résa</th>
+                                        <th>Objet</th>
+                                        <th>Type</th>
+                                        <th>Numéro</th>
+                                        <th>Opérateur</th>
+                                        <th>Montant</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($reversementsRecents as $op)
+                                        <tr>
+                                            <td>{{ $op->created_at->format('d/m/Y H:i') }}</td>
+                                            <td>#{{ $op->reservation_id }}</td>
+                                            <td>{{ $op->reservation?->objet?->nom ?? '—' }}</td>
+                                            <td>
+                                                @if($op->type === 'location')
+                                                    <span class="badge badge-success">Location</span>
+                                                @else
+                                                    <span class="badge badge-info">Caution</span>
+                                                @endif
+                                            </td>
+                                            <td>{{ $op->numero }}</td>
+                                            <td>{{ $op->operateur }}</td>
+                                            <td>{{ number_format($op->montant, 0, ',', ' ') }} XOF</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="small text-muted mb-0 mt-2">Stats : {{ $statsReversements['location_count'] }} virement(s) location ({{ number_format($statsReversements['location_montant'], 0) }} XOF), {{ $statsReversements['caution_count'] }} caution(s) ({{ number_format($statsReversements['caution_montant'], 0) }} XOF).</p>
+                    @else
+                        <p class="text-center text-muted mb-0">Aucun reversement enregistré.</p>
+                    @endif
+                </div>
             </div>
         </div>
     </div>

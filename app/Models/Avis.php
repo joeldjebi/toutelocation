@@ -15,6 +15,7 @@ class Avis extends Model
         'objet_id',
         'note',
         'commentaire',
+        'image',
         'approuve',
     ];
 

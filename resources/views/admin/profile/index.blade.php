@@ -74,7 +74,7 @@
 
         <div class="profile-card">
             <h2><i class="fas fa-user"></i> Informations personnelles</h2>
-            
+
             <form method="POST" action="{{ route('admin.profile.update') }}">
                 @csrf
                 @method('PATCH')
@@ -164,6 +164,78 @@
         </div>
 
         <div class="profile-card">
+            <h2><i class="fas fa-chart-line"></i> Modèle économique et soldes</h2>
+            <div class="mb-3">
+                <strong>Modèle économique :</strong>
+                @php
+                    $modele = $admin->modele_economique ?? 'commission_prepayee';
+                    $canChange = ($proprietairePeutChangerModeleEco ?? false) && !($hasDemandeActiveModeleEco ?? false);
+                @endphp
+
+                @if($canChange)
+                    <form method="POST" action="{{ route('admin.profile.modele-economique.update') }}" class="mt-2">
+                        @csrf
+                        @method('PATCH')
+                        <div class="form-row" style="grid-template-columns: 1fr;">
+                            <div class="form-group mb-0">
+                                <select name="modele_economique" id="modele_economique_select" class="form-control @error('modele_economique') is-invalid @enderror" required>
+                                    @php $modeleCourant = old('modele_economique', $modele); @endphp
+                                    @foreach(($modelesEconomiques ?? collect()) as $m)
+                                        <option value="{{ $m->code }}"
+                                                data-description="{{ $m->description }}"
+                                                data-ui-class="{{ $m->ui_class }}"
+                                                {{ $modeleCourant === $m->code ? 'selected' : '' }}>
+                                            {{ $m->nom }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('modele_economique')
+                                    <div class="text-danger mt-1">{{ $message }}</div>
+                                @enderror
+                                <div id="modele_economique_message" class="alert mt-2 mb-0" role="alert" style="font-size: 0.9rem; display:none;">
+                                    {{-- Rempli par JS --}}
+                                </div>
+                                <small class="form-text text-muted">Vous pouvez changer votre modèle économique si la plateforme l'autorise et si vous n'avez aucune demande en attente ou en cours.</small>
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <button type="submit" class="btn btn-sm btn-primary">
+                                <i class="fas fa-save"></i> Mettre à jour
+                            </button>
+                        </div>
+                    </form>
+                @else
+                    @if($modele === 'paiement_client')
+                        <span class="badge badge-info">Paiement client</span>
+                        <p class="small text-muted mt-1 mb-0">Le client paie avant la location. Vous recevez le montant de la location moins la commission sur votre balance paiement client.</p>
+                    @else
+                        <span class="badge badge-primary">Commission prépayée</span>
+                        <p class="small text-muted mt-1 mb-0">Vous rechargez votre balance. Une commission est déduite à chaque réservation confirmée.</p>
+                    @endif
+
+                    @if(!($proprietairePeutChangerModeleEco ?? false))
+                        <small class="form-text text-muted">Le changement de modèle économique est désactivé par la plateforme.</small>
+                    @elseif($hasDemandeActiveModeleEco ?? false)
+                        <small class="form-text text-muted">Vous ne pouvez pas changer votre modèle économique tant qu'une demande est en attente ou en cours.</small>
+                    @endif
+                @endif
+            </div>
+            <div class="d-flex flex-wrap gap-4">
+                <div>
+                    <span class="text-muted small">Balance (recharge) :</span>
+                    <div class="font-weight-bold text-success">{{ number_format($admin->balance ?? 0, 0, ',', ' ') }} FCFA</div>
+                </div>
+                @if(($admin->modele_economique ?? null) === 'paiement_client')
+                <div>
+                    <span class="text-muted small">Balance paiement client :</span>
+                    <div class="font-weight-bold text-success">{{ number_format($admin->balance_paiement_client ?? 0, 0, ',', ' ') }} FCFA</div>
+                    <p class="small text-muted mb-0">Créditée à chaque clôture (client ou propriétaire) pour les locations payées par le client.</p>
+                </div>
+                @endif
+            </div>
+        </div>
+
+        <div class="profile-card">
             <h2><i class="fas fa-lock"></i> Sécurité</h2>
             <p style="color: #718096; margin-bottom: 1.5rem;">
                 Changez votre mot de passe pour sécuriser votre compte.
@@ -174,6 +246,29 @@
         </div>
     </div>
 </div>
+
+<script>
+(function() {
+    var select = document.getElementById('modele_economique_select');
+    var messageEl = document.getElementById('modele_economique_message');
+    if (!select || !messageEl) return;
+    function updateMessage() {
+        var opt = select.options[select.selectedIndex];
+        if (!opt) return;
+        var text = (opt.getAttribute('data-description') || '').trim();
+        var cls = opt.getAttribute('data-ui-class') || 'alert-info';
+        if (text) {
+            messageEl.textContent = text;
+            messageEl.className = 'alert mt-2 mb-0 ' + cls;
+            messageEl.style.display = 'block';
+        } else {
+            messageEl.style.display = 'none';
+        }
+    }
+    select.addEventListener('change', updateMessage);
+    updateMessage();
+})();
+</script>
 
 @include('admin.layouts.footer')
 

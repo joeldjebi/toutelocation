@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\Ville;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -28,7 +29,8 @@ class AuthController extends Controller
      */
     public function showRegisterForm()
     {
-        return view('public.auth.register');
+        $villes = Ville::orderBy('nom')->get();
+        return view('public.auth.register', compact('villes'));
     }
 
     /**
@@ -70,8 +72,22 @@ class AuthController extends Controller
             'prenoms' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'telephone' => 'required|string|max:20',
+            'ville_id' => 'nullable|exists:villes,id',
+            'commune_id' => 'nullable|exists:communes,id',
             'password' => 'required|string|min:8|confirmed',
+        ], [], [
+            'ville_id' => 'ville',
+            'commune_id' => 'commune',
         ]);
+
+        if (!empty($validated['commune_id']) && !empty($validated['ville_id'])) {
+            $commune = \App\Models\Commune::where('id', $validated['commune_id'])->where('ville_id', $validated['ville_id'])->exists();
+            if (!$commune) {
+                throw ValidationException::withMessages([
+                    'commune_id' => ['La commune sélectionnée n\'appartient pas à la ville choisie.'],
+                ]);
+            }
+        }
 
         $user = User::create([
             'name' => $validated['nom'] . ' ' . $validated['prenoms'],
@@ -79,6 +95,8 @@ class AuthController extends Controller
             'prenoms' => $validated['prenoms'],
             'email' => $validated['email'],
             'telephone' => $validated['telephone'],
+            'ville_id' => $validated['ville_id'] ?? null,
+            'commune_id' => $validated['commune_id'] ?? null,
             'password' => Hash::make($validated['password']),
         ]);
 
